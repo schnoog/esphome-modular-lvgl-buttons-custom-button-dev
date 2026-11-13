@@ -164,10 +164,50 @@ button:
 #    
 
 # # SIP
+# Lautsprecher-Override (Hardware-Datei bleibt unangetastet):
+# rtttl wird aus der Hauptschleife gefüttert; Kamera-Downloads (online_image) blockieren sie
+# kurzzeitig. Mit dem Standard-timeout 500ms stoppt sich der I2S-Speaker dann selbst und
+# rtttl verstummt. Größerer Puffer = rtttl schreibt weiter voraus,
+# längerer timeout = Speaker bleibt bei kurzen Aussetzern an.
+speaker:
+  - id: !extend my_speaker
+    buffer_duration: 1s
+    timeout: 3s
+
 rtttl:
   speaker: my_speaker
   id: my_rtttl
   gain: 0.6
+
+# Türklingel: kleines Kamerabild im Anruf-Popup (nur geladen, solange das Popup offen ist)
+image:
+  - platform: online_image
+    id: doorbell_cam_snapshot
+    url: http://192.168.178.27:180/rd/esp32s3camX_256.jpg
+    format: JPEG
+    type: RGB565
+    resize: 256x192
+    update_interval: never
+    buffer_size: 2048   # kleine Häppchen → Hauptschleife/rtttl wird nicht blockiert
+    on_download_finished:
+      then:
+        - lvgl.image.update:
+            id: doorbell_cam_image
+            src: doorbell_cam_snapshot
+    on_error:
+      then:
+        - logger.log:
+            level: WARN
+            format: "Doorbell camera snapshot failed"
+
+interval:
+  - interval: 1s
+    then:
+      - if:
+          condition:
+            lambda: 'return !lv_obj_has_flag((lv_obj_t *) id(doorbell_cam_image), LV_OBJ_FLAG_HIDDEN) && !lv_obj_has_flag(id(incoming_call_popup), LV_OBJ_FLAG_HIDDEN);'
+          then:
+            - component.update: doorbell_cam_snapshot
 
 
 external_components:
@@ -196,9 +236,18 @@ sip_client:
           - logger.log:
               format: "Doorbell ringing (caller %s)"
               args: [caller.c_str()]
+          # Display aufwecken (Night-Modus: Backlight aus + LVGL pausiert)
+          - lvgl.resume:
           - lvgl.label.update:
               id: caller_id_label
               text: "${sip_doorbell_label}"
+          # Kamerabild links einblenden, Text nach rechts rücken
+          - lvgl.widget.show: doorbell_cam_image
+          - lvgl.widget.update:
+              id: call_text_box
+              x: 140
+          - component.update: doorbell_cam_snapshot
+          - lvgl.widget.show: incoming_call_popup
         else:
           - rtttl.play: '${sip_ringtone_phone}'
           - logger.log:
@@ -207,7 +256,11 @@ sip_client:
           - lvgl.label.update:
               id: caller_id_label
               text: !lambda 'return caller;'
-    - lvgl.widget.show: incoming_call_popup
+          - lvgl.widget.hide: doorbell_cam_image
+          - lvgl.widget.update:
+              id: call_text_box
+              x: 0
+          - lvgl.widget.show: incoming_call_popup
   #'Loewenzahn:d=4,o=5,b=225:4f5,8g5,8a5,4p,8a5,4p,4a5,8g5,8f5,8p,4c5.,2p,4f5,8g5,8a5,4p,8a5,4p,4a5,8g5,4f5,4c6.,2p,4p,4c6,8d6,8d#6,4p,8d#6,4p,4d#6,8d6,4c6,8a#5,4p,8a#5,4p,8a#5,4f5,8g5,8g#5,8p,4g5.,2p,4d6,8g6'
   #'AlfredJQ:d=8,o=5,b=125:g,c6,c6,c6,c6,g,g,p,g,a,a,p,a,e,e,p,e,f,d,f,d,a,g,p,g,c,d,e,g,4c6,p,g,c6,c6,c6,c6,g,g,p,g,a,a,p,a,e,e,p,e,f,d,f,d,a,g,p,g,c,d,e,g,4c6,p,c6,c#6,c#6,c#6,c#6,g#,g#,p,g#,a#,a#,a#,a#,f,f,p,f,d#,f,f#,d#,a#,g#,p,g#,c#,d#,f,g#,4c#6,p,g#,c#6,c#6,c#6,c#6,g#,g#'
   on_call_connected:
@@ -407,29 +460,49 @@ lvgl:
           border_color: 0x00AAFF
           widgets:
 #mdi_phone
+            # Türklingel: kleines Kamerabild links (bei normalen Anrufen versteckt)
+            - image:
+                id: doorbell_cam_image
+                src: doorbell_cam_snapshot
+                hidden: true
+                align: LEFT_MID
+                x: 30
+                y: -30
+                radius: 8
+                clip_corner: true
 
-            - label:
-                text: "Eingehender Anruf"
-                text_font: nunito_48   # an deine geladenen Fonts anpassen
+            # Textblock; beim Türklingeln per x: 140 nach rechts neben das Kamerabild
+            - obj:
+                id: call_text_box
+                width: 560
+                height: 300
                 align: CENTER
-                y: -100
-
-            - label:
-                id: icon_phone
-                text_font: mdi_icons_40
-                align: CENTER
-#                x: 0
                 y: -20
-                text: $mdi_phone
-          
+                bg_opa: TRANSP
+                border_width: 0
+                pad_all: 0
+                scrollable: false
+                clickable: false
+                widgets:
+                  - label:
+                      text: "Eingehender Anruf"
+                      text_font: nunito_48   # an deine geladenen Fonts anpassen
+                      align: CENTER
+                      y: -80
 
-            - label:
-                id: caller_id_label
-                text: "..."
-                text_font: nunito_48
-                align: CENTER
-                y: 50
- #               x: 20
+                  - label:
+                      id: icon_phone
+                      text_font: mdi_icons_40
+                      align: CENTER
+                      y: 0
+                      text: $mdi_phone
+
+                  - label:
+                      id: caller_id_label
+                      text: "..."
+                      text_font: nunito_48
+                      align: CENTER
+                      y: 70
             # Falls die Komponente Answer/Hangup-Actions bietet:
             - button:
               #  x: -20

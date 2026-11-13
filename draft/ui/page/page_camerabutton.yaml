@@ -15,6 +15,9 @@
 #   update_interval: refresh interval (default: 10s)
 #   image_width:     max. image width,  image is scaled to fit (default: 256)
 #   image_height:    max. image height, image is scaled to fit (default: 150)
+#   buffer_size:     download chunk per loop() in bytes (default: 2048). online_image reads
+#                    up to this many bytes in one blocking call; the default 64 KB pulls the
+#                    whole JPEG at once and stalls the main loop (rtttl/audio drop-outs).
 #   row_span:        (default: 1)
 #   column_span:     (default: 1)
 #   page_id:         parent page (default: main_page)
@@ -75,6 +78,8 @@ image:
     resize: ${image_width | default(256)}x${image_height | default(150)}
     # Refresh is driven by the intervals above
     update_interval: never
+    # small chunks → main loop is never blocked for the whole download
+    buffer_size: ${buffer_size | default(2048)}
     on_download_finished:
       then:
         - lvgl.image.update:
