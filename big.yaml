@@ -81,6 +81,10 @@ esphome:
     - priority: 400
       then:
         - script.execute: update_loading_page
+    # Klingel-Popup-Bild bei der gemeinsamen Kameraquelle anmelden
+    - priority: -100
+      then:
+        - lambda: 'id(cam_eingang_widgets).push_back(id(doorbell_cam_image));'
 
 
 # esp_hosted (WLAN-Koprozessor über SDIO): Transportpuffer bevorzugt in den PSRAM.
@@ -90,6 +94,13 @@ esp32:
   framework:
     sdkconfig_options:
       CONFIG_ESP_HOSTED_MEMPOOL_PREFER_SPIRAM: y
+
+# CrowPanel Hardware v1.0: SDIO zum ESP32-C6 mit 1 Datenleitung (bus_width 1 aus der
+# Hardware-Datei). Ab ESPHome 2026.11 ist d1_pin Pflicht, weil D1 auch im 1-Bit-Modus
+# den SDIO-Interrupt führt. GPIO15 = bisheriger esp-hosted-Standard für Slot 1
+# (so in den funktionierenden Builds bis 2026.9 gesetzt). v1.2 (newbig) nutzt 4 Leitungen.
+esp32_hosted:
+  d1_pin: GPIO15
 
 
 # Aufwachzeit: Night → Evening, damit das Display morgens nicht dunkel ist.
@@ -179,35 +190,8 @@ rtttl:
   id: my_rtttl
   gain: 0.6
 
-# Türklingel: kleines Kamerabild im Anruf-Popup (nur geladen, solange das Popup offen ist)
-image:
-  - platform: online_image
-    id: doorbell_cam_snapshot
-    url: http://192.168.178.27:180/rd/esp32s3camX_256.jpg
-    format: JPEG
-    type: RGB565
-    resize: 256x192
-    update_interval: never
-    buffer_size: 2048   # kleine Häppchen → Hauptschleife/rtttl wird nicht blockiert
-    on_download_finished:
-      then:
-        - lvgl.image.update:
-            id: doorbell_cam_image
-            src: doorbell_cam_snapshot
-    on_error:
-      then:
-        - logger.log:
-            level: WARN
-            format: "Doorbell camera snapshot failed"
-
-interval:
-  - interval: 1s
-    then:
-      - if:
-          condition:
-            lambda: 'return !lv_obj_has_flag((lv_obj_t *) id(doorbell_cam_image), LV_OBJ_FLAG_HIDDEN) && !lv_obj_has_flag(id(incoming_call_popup), LV_OBJ_FLAG_HIDDEN);'
-          then:
-            - component.update: doorbell_cam_snapshot
+# Türklingel-Kamerabild: gemeinsame Quelle cam_eingang (packages → cam_eingang),
+# genutzt von Hauptseite, Lichtseite und Anruf-Popup.
 
 
 external_components:
@@ -246,7 +230,8 @@ sip_client:
           - lvgl.widget.update:
               id: call_text_box
               x: 140
-          - component.update: doorbell_cam_snapshot
+          # Bild ist schon aktuell, falls die Kachel gerade sichtbar war; trotzdem frisch holen
+          - component.update: cam_eingang
           - lvgl.widget.show: incoming_call_popup
         else:
           - rtttl.play: '${sip_ringtone_phone}'
@@ -371,6 +356,16 @@ packages:
     vars:
       uid: wx
       weather_entity: weather.forecast_home
+  # Eingangskamera (256x192) – EIN Download/Puffer für alle Anzeigen
+  # (Kacheln Haupt-/Lichtseite: page_cameratile.yaml mit source: cam_eingang; Klingel-Popup)
+  cam_eingang:  !include
+    file: draft/ui/camera/camera_source.yaml
+    vars:
+      uid: cam_eingang
+      camera_url: http://192.168.178.27:180/rd/esp32s3camX_256.jpg
+      update_interval: 1s
+      image_width: 256
+      image_height: 192
   page_main:    !include pages/newbig/main_page.yaml
   page_media:   !include pages/newbig/media_page.yaml
   page_heating: !include pages/newbig/heating_page.yaml
@@ -388,6 +383,10 @@ switch:
 #    restore_mode: ALWAYS_ON
 
   # Amplifier power (active‑low on this board)
+  # Verstärker NS4168 rauscht, solange er an ist und kein I2S-Signal bekommt.
+  # Deshalb beim Start aus und nur an, solange my_speaker läuft (siehe interval unten).
+  - id: !extend audio_amplifier
+    restore_mode: ALWAYS_OFF
 
   # Microphone routing switch (R/L channel selection on the board)
 
@@ -463,7 +462,7 @@ lvgl:
             # Türklingel: kleines Kamerabild links (bei normalen Anrufen versteckt)
             - image:
                 id: doorbell_cam_image
-                src: doorbell_cam_snapshot
+                src: cam_eingang
                 hidden: true
                 align: LEFT_MID
                 x: 30
@@ -630,3 +629,16 @@ sensor:
     accuracy_decimals: 1
     icon: mdi:thermometer
     entity_category: diagnostic
+
+# Verstärker automatisch: an, sobald my_speaker startet/läuft (rtttl, Media-Player,
+# Ansagen, SIP-Gespräch), aus, wenn er wieder gestoppt ist. Der I2S-Speaker stoppt
+# sich nach seinem timeout (3s, siehe speaker-Override) selbst → Nachlaufzeit inklusive.
+interval:
+  - interval: 100ms
+    then:
+      - lambda: |-
+          const bool active = !id(my_speaker)->is_stopped();
+          if (active != id(audio_amplifier)->state) {
+            if (active) id(audio_amplifier)->turn_on();
+            else id(audio_amplifier)->turn_off();
+          }

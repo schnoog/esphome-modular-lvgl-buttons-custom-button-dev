@@ -1,0 +1,93 @@
+# Shared camera snapshot source
+# One online_image that any number of LVGL image widgets can show (src: <uid>).
+# The snapshot is only downloaded while at least one registered widget is visible
+# (on the active page or on the top layer, e.g. a popup); a widget becoming visible
+# triggers an immediate refresh. After each download every registered widget is
+# refreshed.
+#
+# Consumers must register their image widget once at boot, because LVGL drops the
+# src while the image is still empty (so the widgets cannot be found via their src):
+#   esphome:
+#     on_boot:
+#       - priority: -100
+#         then:
+#           - lambda: 'id(<uid>_widgets).push_back(id(<image widget id>));'
+# draft/ui/page/page_cameratile.yaml (source: <uid>) does this itself.
+#
+# vars:
+#   uid:             id of the online_image (use it as `src:` / `source:`)
+#   camera_url:      URL returning a JPEG snapshot
+#   update_interval: refresh interval while visible (default: 10s)
+#   image_width:     max. image width,  image is scaled to fit (default: 256)
+#   image_height:    max. image height, image is scaled to fit (default: 150)
+#   buffer_size:     download chunk per loop() in bytes (default: 2048). online_image reads
+#                    up to this many bytes in one blocking call; the default 64 KB pulls the
+#                    whole JPEG at once and stalls the main loop (rtttl/audio drop-outs).
+
+globals:
+  # image widgets showing this source (filled by the consumers at boot)
+  - id: ${uid}_widgets
+    type: std::vector<lv_obj_t *>
+  - id: ${uid}_visible
+    type: bool
+    restore_value: false
+    initial_value: "false"
+
+interval:
+  # Periodic refresh, only while a widget showing this source is visible
+  - interval: ${update_interval | default("10s")}
+    then:
+      - if:
+          condition:
+            lambda: 'return id(${uid}_visible);'
+          then:
+            - component.update: ${uid}
+
+  # Track visibility; becoming visible -> refresh immediately
+  - interval: 500ms
+    then:
+      - lambda: |-
+          bool visible = false;
+          lv_obj_t *active = lv_screen_active(), *top = lv_layer_top();
+          for (lv_obj_t *w : id(${uid}_widgets)) {
+            lv_obj_t *o = w;
+            while (o != nullptr && !lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN))
+              o = lv_obj_get_parent(o);
+            if (o != nullptr)
+              continue;  // widget or a parent hidden
+            lv_obj_t *scr = lv_obj_get_screen(w);
+            if (scr == active || scr == top) {
+              visible = true;
+              break;
+            }
+          }
+          bool became_visible = visible && !id(${uid}_visible);
+          id(${uid}_visible) = visible;
+          if (became_visible)
+            id(${uid})->update();
+
+image:
+  - platform: online_image
+    id: ${uid}
+    url: ${camera_url}
+    format: JPEG
+    type: RGB565
+    resize: ${image_width | default(256)}x${image_height | default(150)}
+    # Refresh is driven by the intervals above
+    update_interval: never
+    # small chunks → main loop is never blocked for the whole download
+    buffer_size: ${buffer_size | default(2048)}
+    on_download_finished:
+      then:
+        # Set the source on every registered widget (same as lvgl.image.update,
+        # but for all consumers at once; hidden ones are then current when shown)
+        - lambda: |-
+            lv_image_dsc_t *dsc = id(${uid})->get_lv_image_dsc();
+            for (lv_obj_t *w : id(${uid}_widgets))
+              lv_image_set_src(w, dsc);
+    on_error:
+      then:
+        # Previous image stays visible, only log the failure
+        - logger.log:
+            level: WARN
+            format: "Camera snapshot ${uid} failed"

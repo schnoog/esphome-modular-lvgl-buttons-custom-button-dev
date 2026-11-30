@@ -1,0 +1,86 @@
+# Camera tile (display only)
+# Shows the image of a shared camera source (draft/ui/camera/camera_source.yaml).
+# The tile has no download logic of its own: any number of tiles / widgets can show
+# the same source, the source refreshes while at least one of them is visible.
+# Short click opens click_page.
+#
+# vars:
+#   uid:             unique identifier
+#   source:          id of the camera source (uid of camera_source.yaml)
+#   row:             grid row
+#   column:          grid column
+#   text:            tile label (optional – hidden if omitted)
+#   row_span:        (default: 1)
+#   column_span:     (default: 1)
+#   page_id:         parent page (default: main_page)
+#   click_page:      destination page name (default: main_page)
+#
+#   -- background: plain colour or gradient; a background image, if any, is drawn on top --
+#   bg_color:               main colour                             (default: 0x000000)
+#   bg_grad_dir:            NONE | VER | HOR                        (default: NONE = plain colour)
+#   bg_grad_color:          second gradient colour                  (default: bg_color)
+#   bg_main_stop:           0..255 where bg_color starts to fade    (default: 0)
+#   bg_grad_stop:           0..255 where bg_grad_color is reached   (default: 255)
+
+# Register the image widget with the camera source (refresh + visibility tracking)
+esphome:
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: 'id(${source}_widgets).push_back(id(image_${uid}));'
+
+lvgl:
+  pages:
+    - id: !extend ${page_id | default("main_page")}
+      widgets:
+        - container:
+            id: ${uid}
+            grid_cell_row_pos: ${row}
+            grid_cell_column_pos: ${column}
+            grid_cell_row_span: ${row_span | default(1)}
+            grid_cell_column_span: ${column_span | default(1)}
+            grid_cell_x_align: stretch
+            grid_cell_y_align: stretch
+            widgets:
+              - button:
+                  id: button_${uid}
+                  bg_color: ${bg_color | default("0x000000")}
+                  bg_grad_color: ${bg_grad_color | default(bg_color | default("0x000000"))}
+                  bg_grad_dir: ${bg_grad_dir | default("NONE")}
+                  bg_main_stop: ${bg_main_stop | default(0)}
+                  bg_grad_stop: ${bg_grad_stop | default(255)}
+                  bg_opa: COVER
+                  # Image fills the tile edge to edge, corners follow button radius
+                  pad_all: 0
+                  clip_corner: true
+                  on_short_click:
+                    then:
+                      lvgl.page.show: ${click_page | default("main_page")}
+                  widgets:
+                    - image:
+                        id: image_${uid}
+                        src: ${source}
+                        align: center
+                        clip_corner: true 
+                        clickable: false
+
+                    - label:
+                        id: label_${uid}
+                        hidden: "${ 'false' if (text | default('')) != '' else 'true' }"   # no text → no label
+                        text: "${text | default('')}"
+                        align: bottom_left
+                        x: 8
+                        y: -8
+                        # Feste helle Schrift statt Theme-Farbe
+                        text_color: 0xFFFFFF
+                        # Dunkle, halbtransparente Hinterlegung
+                        bg_color: 0x000000
+                        bg_opa: 55%
+                        radius: 8
+                        pad_left: 10
+                        pad_right: 10
+                        pad_top: 4
+                        pad_bottom: 4
+                        # Lange Texte kürzen statt überlaufen
+                        long_mode: dot
+                        max_width: 90%

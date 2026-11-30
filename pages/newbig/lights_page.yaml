@@ -26,7 +26,7 @@ packages:
 
 
   kamera_eingang_lights: !include
-    file: ../../draft/ui/page/page_camerabutton.yaml
+    file: ../../draft/ui/page/page_cameratile.yaml
     vars:
       uid: kamera_eingang_lights
       row: 1
@@ -34,10 +34,7 @@ packages:
       column_span: 2
       row_span: 2
       text: "Eingang"
-      camera_url: http://192.168.178.27:180/rd/esp32s3camX_256.jpg
-      update_interval: 1s
-      image_width: 256
-      image_height: 192
+      source: cam_eingang         # gemeinsame Quelle aus newbig.yaml
       click_page: "cam_page"
       page_id: "light_page"
       bg_grad_dir: VER
