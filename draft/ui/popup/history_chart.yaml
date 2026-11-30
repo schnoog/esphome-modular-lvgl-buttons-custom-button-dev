@@ -1,0 +1,313 @@
+# History chart popup — shared by all sensor tiles that set `history`.
+# Include ONCE per display (after popup_system), no vars needed:
+#
+#   history_chart: !include draft/ui/popup/history_chart.yaml
+#
+# Tiles open it with
+#
+#   - script.execute:
+#       id: hist_open
+#       title: "Wohnzimmer"           # empty → friendly_name of entity 1
+#       e1: "sensor.wz_temperature"
+#       e2: "sensor.wz_humidity"      # empty → single series
+#       range: "6h"                   # 6h | 1d | 7d
+#
+# From Home Assistant (e.g. automation / dashboard button):
+#   action: esphome.<device>_show_history
+#   data: {title: "Wohnzimmer", entity1: "sensor.x", entity2: "", range: "1d"}
+#
+# Data: HA action recorder.get_statistics (long-term/short-term statistics, mean),
+# so the entities need a state_class (measurement). The response_template on the
+# HA side reduces the answer to "slot:value;…" strings; nothing is kept in RAM
+# after the popup closes except the chart's point buffers.
+#   6h → 5-min statistics, 72 points
+#   1d → 5-min statistics averaged to 15 min, 96 points
+#   7d → hourly statistics, 168 points
+# Two series with the same unit share the left axis; different units get a
+# second (right) axis in the second series' colour.
+#
+# The chart is a native lv_chart created in C++ (history_chart.h), because
+# ESPHome has no YAML chart widget; LV_USE_CHART is enabled via build flag.
+#
+# requires: popup_system.yaml, system_time, HA API with
+#           "Allow the device to perform Home Assistant actions" enabled,
+#           fonts nunito_18/20/24/36, $icon_font with $mdi_chevron_down
+
+esphome:
+  build_flags:
+    - -DLV_USE_CHART=1
+  includes:
+    - draft/ui/popup/history_chart.h
+
+api:
+  actions:
+  - action: show_history
+    variables:
+      title: string
+      entity1: string
+      entity2: string
+      range: string
+    then:
+    - script.execute:
+        id: hist_open
+        title: !lambda 'return title;'
+        e1: !lambda 'return entity1;'
+        e2: !lambda 'return entity2;'
+        range: !lambda 'return range;'
+
+globals:
+- id: hist_e1
+  type: std::string
+- id: hist_e2
+  type: std::string
+- id: hist_title_text
+  type: std::string
+- id: hist_range                 # 0 = 6h, 1 = 1d, 2 = 7d
+  type: int
+  initial_value: '0'
+
+script:
+- id: !extend popup_close
+  then:
+  - lvgl.widget.hide: popup_history
+
+# Open the popup for one or two entities.
+- id: hist_open
+  mode: restart
+  parameters:
+    title: string
+    e1: string
+    e2: string
+    range: string
+  then:
+  - lambda: |-
+      id(hist_e1) = e1;
+      id(hist_e2) = e2;
+      id(hist_title_text) = title;
+      id(hist_range) = range == "7d" ? 2 : (range == "1d" ? 1 : 0);
+      lv_label_set_text(id(hist_title), title.c_str());
+      hist::build(id(hist_chart_box), 920, 380, lv_obj_get_style_text_font(id(hist_axis_font), LV_PART_MAIN));
+  - lvgl.widget.show: popup_scrim
+  - lvgl.widget.show: popup_history
+  - script.execute: popup_start_timeout
+  - script.execute: hist_fetch
+
+# (Re)load data for the current entities / range.
+- id: hist_fetch
+  mode: restart
+  then:
+  - lambda: |-
+      hist::clear();
+      lv_obj_t *btns[3] = {id(hist_btn_6h), id(hist_btn_1d), id(hist_btn_7d)};
+      for (int k = 0; k < 3; k++) {
+        if (k == id(hist_range)) lv_obj_add_state(btns[k], LV_STATE_CHECKED);
+        else lv_obj_remove_state(btns[k], LV_STATE_CHECKED);
+      }
+      lv_label_set_text(id(hist_status), "Lade Verlauf ...");
+      lv_obj_set_hidden(id(hist_status), false);
+  - homeassistant.action:
+      action: recorder.get_statistics
+      data:
+        period: !lambda 'return id(hist_range) == 2 ? std::string("hour") : std::string("5minute");'
+        types: mean
+      data_template:
+        statistic_ids: !lambda |-
+          std::string s = "{{ ['" + id(hist_e1) + "'";
+          if (!id(hist_e2).empty()) s += ", '" + id(hist_e2) + "'";
+          return s + "] }}";
+        start_time: !lambda |-
+          int span = hist::RANGES[id(hist_range)].span + hist::RANGES[id(hist_range)].step;
+          return "{{ (now() - timedelta(seconds=" + to_string(span) + ")).isoformat() }}";
+      capture_response: true
+      response_template: !lambda |-
+        const hist::Range &r = hist::RANGES[id(hist_range)];
+        auto series = [&](const std::string &e, const char *var) -> std::string {
+          if (e.empty()) return "";
+          return "{% for r in st.get('" + e + "', []) %}"
+                 "{% if r.mean is defined and r.mean is not none %}"
+                 "{% set i = ((as_timestamp(r.start) - t0) / " + to_string(r.step) + ") | round(0, 'floor') | int %}"
+                 "{% if i >= 0 and i < " + to_string(r.n) + " %}"
+                 "{% set ns." + var + " = ns." + var + " + [i ~ ':' ~ (r.mean | round(2))] %}"
+                 "{% endif %}{% endif %}{% endfor %}";
+        };
+        auto meta = [&](const std::string &e, const char *n, const char *u) -> std::string {
+          if (e.empty()) return std::string("'") + n + "': '', '" + u + "': ''";
+          return std::string("'") + n + "': (state_attr('" + e + "', 'friendly_name') or '" + e + "'), '" +
+                 u + "': (state_attr('" + e + "', 'unit_of_measurement') or '')";
+        };
+        return "{% set t0 = as_timestamp(now()) - " + to_string(r.span) + " %}"
+               "{% set st = response.statistics %}"
+               "{% set ns = namespace(a=[], b=[]) %}" +
+               series(id(hist_e1), "a") + series(id(hist_e2), "b") +
+               "{{ {'a': ns.a | join(';'), 'b': ns.b | join(';'), " +
+               meta(id(hist_e1), "n1", "u1") + ", " + meta(id(hist_e2), "n2", "u2") +
+               "} | tojson }}";
+      on_success:
+      - lambda: |-
+          JsonObjectConst r = response["response"];
+          std::string n1 = r["n1"] | "";
+          std::string n2 = r["n2"] | "";
+          bool ok = hist::show(id(hist_range), r["a"] | "", r["b"] | "", !id(hist_e2).empty(),
+                               n1, r["u1"] | "", n2, r["u2"] | "",
+                               id(hist_leg1), id(hist_leg2));
+          if (id(hist_title_text).empty()) lv_label_set_text(id(hist_title), n1.c_str());
+          if (ok) {
+            lv_obj_set_hidden(id(hist_status), true);
+          } else {
+            lv_label_set_text(id(hist_status), "Keine Verlaufsdaten (state_class?)");
+          }
+      on_error:
+      - lambda: |-
+          ESP_LOGW("history", "recorder.get_statistics failed: %s", error.c_str());
+          lv_label_set_text(id(hist_status), "Verlauf konnte nicht geladen werden");
+          lv_obj_set_hidden(id(hist_status), false);
+
+lvgl:
+  top_layer:
+    widgets:
+    - obj:
+        id: popup_history
+        hidden: true
+        width: 960
+        height: 560
+        align: CENTER
+        radius: 16
+        bg_color: 0x18213A
+        bg_grad_color: 0x0A0F1E
+        bg_grad_dir: VER
+        bg_opa: COVER
+        border_width: 1
+        border_color: 0x34405E
+        shadow_width: 30
+        shadow_color: black
+        shadow_opa: 60%
+        pad_all: 0
+        scrollable: false
+        widgets:
+        - label:
+            id: hist_title
+            align: TOP_LEFT
+            x: 24
+            y: 14
+            width: 420
+            long_mode: dot
+            text_font: nunito_36
+            text_color: white
+            text: ""
+        # range selector
+        - obj:
+            align: TOP_RIGHT
+            x: -90
+            y: 16
+            width: 330
+            height: 48
+            bg_opa: TRANSP
+            border_width: 0
+            pad_all: 0
+            scrollable: false
+            layout:
+              type: FLEX
+              flex_flow: ROW
+              pad_column: 8
+            widgets:
+            - button:
+                id: hist_btn_6h
+                width: 100
+                height: 44
+                radius: 22
+                bg_color: 0x2A3A5C
+                checked:
+                  bg_color: $button_on_color
+                widgets:
+                - label: {align: CENTER, text: "6 Std", text_font: nunito_20, text_color: white}
+                on_click:
+                - lambda: 'id(hist_range) = 0;'
+                - script.execute: popup_start_timeout
+                - script.execute: hist_fetch
+            - button:
+                id: hist_btn_1d
+                width: 100
+                height: 44
+                radius: 22
+                bg_color: 0x2A3A5C
+                checked:
+                  bg_color: $button_on_color
+                widgets:
+                - label: {align: CENTER, text: "1 Tag", text_font: nunito_20, text_color: white}
+                on_click:
+                - lambda: 'id(hist_range) = 1;'
+                - script.execute: popup_start_timeout
+                - script.execute: hist_fetch
+            - button:
+                id: hist_btn_7d
+                width: 100
+                height: 44
+                radius: 22
+                bg_color: 0x2A3A5C
+                checked:
+                  bg_color: $button_on_color
+                widgets:
+                - label: {align: CENTER, text: "7 Tage", text_font: nunito_20, text_color: white}
+                on_click:
+                - lambda: 'id(hist_range) = 2;'
+                - script.execute: popup_start_timeout
+                - script.execute: hist_fetch
+        - button:
+            align: TOP_RIGHT
+            x: -16
+            y: 12
+            width: 56
+            height: 52
+            radius: 26
+            bg_opa: TRANSP
+            shadow_width: 0
+            widgets:
+            - label:
+                align: CENTER
+                text_font: $icon_font
+                text_color: 0x9AA4BC
+                text: $mdi_chevron_down
+            on_click:
+            - script.execute: popup_close
+        # legend (series colours match history_chart.h)
+        - label:
+            id: hist_leg1
+            align: TOP_LEFT
+            x: 26
+            y: 72
+            text_font: nunito_24
+            text_color: 0xFFB547
+            text: ""
+        - label:
+            id: hist_leg2
+            align: TOP_LEFT
+            x: 26
+            y: 104
+            text_font: nunito_24
+            text_color: 0x4FC3F7
+            text: ""
+        # chart area (chart + axis labels are created in C++)
+        - obj:
+            id: hist_chart_box
+            align: BOTTOM_MID
+            y: -14
+            width: 920
+            height: 380
+            bg_opa: TRANSP
+            border_width: 0
+            radius: 0
+            pad_all: 0
+            scrollable: false
+            clickable: false
+            widgets:
+            - label:
+                id: hist_axis_font        # font carrier for the C++ axis labels
+                hidden: true
+                text_font: nunito_18
+                text: ""
+            - label:
+                id: hist_status
+                align: CENTER
+                text_font: nunito_24
+                text_color: 0x9AA4BC
+                text: ""

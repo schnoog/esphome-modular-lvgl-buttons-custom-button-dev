@@ -1,6 +1,6 @@
 # Remote area tile (double) — shows two HA sensor values for an area,
 # e.g. temperature + humidity, with an optional remote background image.
-# Read-only: no action scripts, no detail page.
+# Optional: tap opens a history chart (see `history` var).
 # Background image is downloaded from a URL (online_image) once the network
 # is up; icons, label and values are drawn on top of it.
 #
@@ -13,6 +13,8 @@
 #   row_span:               (default: 1)
 #   column_span:            (default: 1)
 #   page_id:                parent page                             (default: main_page)
+#   history:               chart period on tap: 6h | 1d | 7d (optional – no tap action if omitted;
+#                          needs draft/ui/popup/history_chart.yaml included once)
 #   bg_opa:                 background opacity. 0%-100% or TRANSP/COVER (default: COVER)
 #
 #   sensor_entity1:         first HA sensor entity, e.g. "sensor.living_room_temperature"
@@ -129,7 +131,14 @@ lvgl:
             bg_main_stop: ${bg_main_stop | default(0)}
             bg_grad_stop: ${bg_grad_stop | default(255)}
             clip_corner: true
-            clickable: false
+            clickable: "${ 'true' if (history | default('')) != '' else 'false' }"   # no history → no tap action
+            on_click:
+            - script.execute:
+                id: hist_open
+                title: "${text | default('')}"
+                e1: "${sensor_entity1}"
+                e2: "${sensor_entity2}"
+                range: "${history | default('6h')}"
             widgets:
             - image:
                 id: img_${uid}

@@ -127,6 +127,7 @@ packages:
     file: ../../draft/ui/sensor/remote_remoteimage.yaml
     vars:
       uid: outdoor_temp_heating_btn
+      history: 7d          # Verlauf-Chart beim Antippen
       entity_id: "sensor.boiler_outdoortemp"
       row: 0
       column: 4
@@ -202,6 +203,7 @@ packages:
     file: ../../draft/ui/sensor/remote_remoteimage.yaml
     vars:
       uid: temp_heating_vorlauf
+      history: 6h          # Verlauf-Chart beim Antippen
       entity_id: "sensor.boiler_curflowtemp"
       row: 1
       column: 2
@@ -228,6 +230,7 @@ packages:
     file: ../../draft/ui/sensor/remote_remoteimage.yaml
     vars:
       uid: temp_heating_ruecklauf
+      history: 6h          # Verlauf-Chart beim Antippen
       entity_id: "sensor.boiler_rettemp"
       row: 1
       column: 4
@@ -285,6 +288,7 @@ packages:
     file: ../../draft/ui/sensor/remote_remoteimage.yaml
     vars:
       uid: press_heating_sys
+      history: 7d          # Verlauf-Chart beim Antippen
       entity_id: "sensor.boiler_syspress"
       row: 2
       column: 0
@@ -331,6 +335,7 @@ packages:
     file: ../../draft/ui/sensor/remote_remoteimage.yaml
     vars:
       uid: temp_wasser_heating
+      history: 1d          # Verlauf-Chart beim Antippen
       entity_id: "sensor.boiler_dhw_storagetemp2"
       row: 2
       column: 2
@@ -357,6 +362,7 @@ packages:
     file: ../../draft/ui/sensor/remote_remoteimage.yaml
     vars:
       uid: temp_boiler_heating
+      history: 6h          # Verlauf-Chart beim Antippen
       entity_id: "sensor.boiler_boiltemp"
       row: 2
       column: 4

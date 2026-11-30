@@ -34,6 +34,7 @@ packages:
     file: ../../draft/ui/sensor/remote_remoteimage.yaml
     vars:
       uid: power_solar_currpower
+      history: 1d          # Verlauf-Chart beim Antippen
       entity_id: "sensor.hm_power"
       row: 0
       column: 0
@@ -59,6 +60,7 @@ packages:
     file: ../../draft/ui/sensor/remote_remoteimage.yaml
     vars:
       uid: power_solar_currpspower
+      history: 1d          # Verlauf-Chart beim Antippen
       entity_id: "sensor.solarbank_2_e1600_ac_solarleistung"
       row: 0
       column: 2
@@ -85,6 +87,7 @@ packages:
     file: ../../draft/ui/sensor/remote_remoteimage.yaml
     vars:
       uid: power_hausabgabe
+      history: 1d          # Verlauf-Chart beim Antippen
       entity_id: "sensor.solarbank_2_e1600_ac_ac_hausabgabe"
       row: 1
       column: 0
@@ -135,6 +138,7 @@ packages:
     file: ../../draft/ui/sensor/remote_remoteimage.yaml
     vars:
       uid: power_akkustand
+      history: 1d          # Verlauf-Chart beim Antippen
       entity_id: "sensor.solarbank_2_e1600_ac_ladestand"
       row: 2
       column: 6
@@ -162,6 +166,7 @@ packages:
     file: ../../draft/ui/sensor/remote_numeric_imageswitch_remoteimages.yaml
     vars:
       uid: power_akkunet
+      history: 1d          # Verlauf-Chart beim Antippen
       entity_id: "sensor.solarbank_2_e1600_ac_akkuleistung"
       row: 1
       column: 6
@@ -194,6 +199,7 @@ packages:
     file: ../../draft/ui/sensor/remote_numeric_imageswitch_remoteimages.yaml
     vars:
       uid: power_einspeisung
+      history: 6h          # Verlauf-Chart beim Antippen
       entity_id: "sensor.stromzahler_momentanwirkleistung"
       row: 2
       column: 0
@@ -223,6 +229,7 @@ packages:
     file: ../../draft/ui/sensor/remote_remoteimage.yaml
     vars:
       uid: power_aktverbrauch
+      history: 6h          # Verlauf-Chart beim Antippen
       entity_id: "sensor.keller_stromzahler_momentaner_gesamtverbrauch"
       row: 2
       column: 2

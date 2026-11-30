@@ -323,6 +323,8 @@ packages:
   backlight: !include esphome-modular-lvgl-buttons/common/backlight_time.yaml
   # Popup system — code for popup pages lives here, but the popups themselves are defined in the UI section below
   popup_system: !include esphome-modular-lvgl-buttons/ui/popup/popup_system.yaml
+  # Verlaufs-Chart (Popup) für Sensor-Kacheln mit `history: 6h|1d|7d`
+  history_chart: !include draft/ui/popup/history_chart.yaml
   
   # Hardware description file
   hardware: !include

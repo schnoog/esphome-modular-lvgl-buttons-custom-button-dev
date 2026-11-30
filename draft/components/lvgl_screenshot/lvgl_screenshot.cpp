@@ -118,6 +118,34 @@ void LvglScreenshot::do_capture_() {
 
   lv_draw_buf_destroy(snap);
 
+  // Popups live on lv_layer_top(), which is not part of the active screen:
+  // snapshot it with alpha (ARGB8888 = B,G,R,A in memory) and blend it on top.
+  lv_obj_t *top = lv_layer_top();
+  if (top != nullptr && lv_obj_get_child_count(top) > 0) {
+    lv_draw_buf_t *tsnap = lv_snapshot_take(top, LV_COLOR_FORMAT_ARGB8888);
+    if (tsnap == nullptr) {
+      ESP_LOGW(TAG, "top layer snapshot failed — popups not included");
+    } else {
+      uint32_t tw = std::min((uint32_t) tsnap->header.w, width);
+      uint32_t th = std::min((uint32_t) tsnap->header.h, height);
+      uint32_t tstride = tsnap->header.stride;
+      const uint8_t *tsrc = static_cast<const uint8_t *>(tsnap->data);
+      for (uint32_t y = 0; y < th; y++) {
+        const uint8_t *srow = tsrc + (size_t) y * tstride;
+        uint8_t *drow = this->rgb_buf_ + (size_t) y * width * 3u;
+        for (uint32_t x = 0; x < tw; x++) {
+          uint32_t a = srow[x * 4 + 3];
+          if (a == 0) continue;
+          uint32_t ia = 255 - a;
+          drow[x * 3 + 0] = (uint8_t) ((srow[x * 4 + 2] * a + drow[x * 3 + 0] * ia) / 255);  // R
+          drow[x * 3 + 1] = (uint8_t) ((srow[x * 4 + 1] * a + drow[x * 3 + 1] * ia) / 255);  // G
+          drow[x * 3 + 2] = (uint8_t) ((srow[x * 4 + 0] * a + drow[x * 3 + 2] * ia) / 255);  // B
+        }
+      }
+      lv_draw_buf_destroy(tsnap);
+    }
+  }
+
   // ------------------------------------------------------------------
   // Encode RGB888 → PNG via stb_image_write
   // ------------------------------------------------------------------

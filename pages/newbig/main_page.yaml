@@ -69,6 +69,7 @@ packages:
     file: ../../draft/ui/sensor/remote_area_triple_remoteimage.yaml
     vars:
       uid: temp_display
+      history: 1d          # Verlauf-Chart beim Antippen
       sensor1_entity: "sensor.cyd1_temperatur_2"
       sensor2_entity: "sensor.cyd1_luftfeuchtigkeit_2"
       sensor3_entity: "sensor.cyd1_luftdruck_2"
@@ -95,6 +96,7 @@ packages:
     file: ../../draft/ui/sensor/remote_area_double_remoteimage.yaml
     vars:
       uid: temp_multi_1_display
+      history: 1d          # Verlauf-Chart beim Antippen
       sensor_entity1: "sensor.sensor_bmp280_3_bmp280_3_temperature_2" # WZ
       sensor_entity2: "sensor.sensor_bmp280_4_bmp280_4_temperature_2" #Küche
       sensor_1_icon: $mdi_sofa
@@ -162,6 +164,7 @@ packages:
     file: ../../draft/ui/sensor/remote_area_double_remoteimage.yaml
     vars:
       uid: temp_multi_vorne_display
+      history: 1d          # Verlauf-Chart beim Antippen
       sensor_entity1: "sensor.sensor_bmp280_2_bmp280_2_temperature_2" # Box
       sensor_entity2: "sensor.sensor_bmp280_2_ext_temperature_2" #Sensor
       sensor_1_icon: $mdi_cupboard
@@ -194,6 +197,7 @@ packages:
     file: ../../draft/ui/sensor/remote_area_double_remoteimage.yaml
     vars:
       uid: temp_multi_terrasse_display
+      history: 1d          # Verlauf-Chart beim Antippen
       sensor_entity1: "sensor.sensor_bmp280_1_bmp280_1_temperature_2" # Box
       sensor_entity2: "sensor.sensor_bmp280_1_ext_temperature" #Sensor
       sensor_1_icon: $mdi_flower_pollen_outline
@@ -226,6 +230,7 @@ packages:
     file: ../../draft/ui/sensor/remote_area_triple_remoteimage.yaml
     vars:
       uid: temp_soltest
+      history: 1d          # Verlauf-Chart beim Antippen
       sensor1_entity: sensor.stromzahler_momentanwirkleistung
       sensor2_entity: sensor.hm_power
       sensor3_entity: sensor.keller_stromzahler_momentaner_gesamtverbrauch
