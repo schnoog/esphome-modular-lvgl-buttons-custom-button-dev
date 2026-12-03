@@ -32,6 +32,7 @@
 #    temp_color:        (default: $label_on_color)
 #    precip_color:      (default: "0x64B5F6")
 #    icon_color:        (default: $label_on_color)
+#    pressed_color:     highlight of a tapped day column          (default: 0xFFFFFF, 20%)
 #    pad_all:           inner padding                             (default: 6)
 #
 #    -- background --
@@ -149,7 +150,7 @@ lvgl:
                   pad_row: 0
                 pressed:
                   bg_opa: 20%
-                  bg_color: 0xFFFFFF
+                  bg_color: ${pressed_color | default("0xFFFFFF")}
                   radius: 8
                 on_click:
                   - lambda: id(${uid}_sel_day) = 0;
@@ -194,7 +195,7 @@ lvgl:
                   pad_row: 0
                 pressed:
                   bg_opa: 20%
-                  bg_color: 0xFFFFFF
+                  bg_color: ${pressed_color | default("0xFFFFFF")}
                   radius: 8
                 on_click:
                   - lambda: id(${uid}_sel_day) = 1;
@@ -239,7 +240,7 @@ lvgl:
                   pad_row: 0
                 pressed:
                   bg_opa: 20%
-                  bg_color: 0xFFFFFF
+                  bg_color: ${pressed_color | default("0xFFFFFF")}
                   radius: 8
                 on_click:
                   - lambda: id(${uid}_sel_day) = 2;
@@ -284,7 +285,7 @@ lvgl:
                   pad_row: 0
                 pressed:
                   bg_opa: 20%
-                  bg_color: 0xFFFFFF
+                  bg_color: ${pressed_color | default("0xFFFFFF")}
                   radius: 8
                 on_click:
                   - lambda: id(${uid}_sel_day) = 3;
@@ -329,7 +330,7 @@ lvgl:
                   pad_row: 0
                 pressed:
                   bg_opa: 20%
-                  bg_color: 0xFFFFFF
+                  bg_color: ${pressed_color | default("0xFFFFFF")}
                   radius: 8
                 on_click:
                   - lambda: id(${uid}_sel_day) = 4;

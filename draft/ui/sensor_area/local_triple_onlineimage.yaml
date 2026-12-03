@@ -1,0 +1,30 @@
+# =====================================================================
+#  sensor_area / local triple – like remote_triple_onlineimage.yaml, but
+#  the three values come from components on this device.
+#
+#   sensor1/2/3_entity:  IDs of local sensors (or text_sensors with a number)
+#   history_entity1/2:   HA entities for the history on tap (only with "history")
+#
+#  All other vars as in remote_triple_onlineimage.yaml.
+# =====================================================================
+
+packages:
+  core: !include _core_triple_onlineimage.yaml
+  source_1: !include
+    file: ../../common/local_source.yaml
+    vars:
+      src_entity: ${sensor1_entity}
+      src_script: ${uid}_set_1
+      src_param_type: float
+  source_2: !include
+    file: ../../common/local_source.yaml
+    vars:
+      src_entity: ${sensor2_entity}
+      src_script: ${uid}_set_2
+      src_param_type: float
+  source_3: !include
+    file: ../../common/local_source.yaml
+    vars:
+      src_entity: ${sensor3_entity}
+      src_script: ${uid}_set_3
+      src_param_type: float

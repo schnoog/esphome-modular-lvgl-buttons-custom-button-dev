@@ -1,0 +1,36 @@
+# =====================================================================
+#  sensor_rows / local – like remote_onlineimage.yaml, but the four rows
+#  show components on this device.
+#
+#   rowN_entity:  ID of a sensor, text_sensor or binary_sensor
+#                 (binary_sensor delivers "on"/"off" → fits rowN_mode: binary)
+#
+#  All other vars (rowN_mode, titles, icons, look) as in remote_onlineimage.yaml.
+# =====================================================================
+
+packages:
+  core: !include _core_onlineimage.yaml
+  source_1: !include
+    file: ../../common/local_source.yaml
+    vars:
+      src_entity: ${row1_entity}
+      src_script: ${uid}_set_1
+      src_param_type: string
+  source_2: !include
+    file: ../../common/local_source.yaml
+    vars:
+      src_entity: ${row2_entity}
+      src_script: ${uid}_set_2
+      src_param_type: string
+  source_3: !include
+    file: ../../common/local_source.yaml
+    vars:
+      src_entity: ${row3_entity}
+      src_script: ${uid}_set_3
+      src_param_type: string
+  source_4: !include
+    file: ../../common/local_source.yaml
+    vars:
+      src_entity: ${row4_entity}
+      src_script: ${uid}_set_4
+      src_param_type: string

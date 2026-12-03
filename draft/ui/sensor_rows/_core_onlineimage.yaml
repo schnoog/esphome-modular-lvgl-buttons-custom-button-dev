@@ -1,0 +1,427 @@
+# =====================================================================
+#  sensor_rows (onlineimage) – shared core (INTERNAL, do not include directly)
+#  Included by remote_onlineimage.yaml and local_onlineimage.yaml; all vars are documented there.
+#
+#  script contract (to be called by the data source):
+#    ${uid}_set_1(x: string)   value 1 (row1_entity)
+#    ${uid}_set_2(x: string)   value 2 (row2_entity)
+#    ${uid}_set_3(x: string)   value 3 (row3_entity)
+#    ${uid}_set_4(x: string)   value 4 (row4_entity)
+# =====================================================================
+
+globals:
+- id: ${uid}_img_state          # 0 = pending, 1 = downloading, 2 = loaded
+  type: uint8_t
+  initial_value: '0'
+
+
+http_request:
+
+image:
+- platform: online_image
+  id: ${uid}_bg_image
+  url: '${image_url | default("http://localhost/no_image.png")}'
+  format: ${image_format | default("AUTO")}
+  type: RGB565
+  transparency: alpha_channel
+  resize: ${image_width | default(200)}x${image_height | default(120)}
+  update_interval: ${image_update_interval | default("never")}
+  on_download_finished:
+  - lambda: id(${uid}_img_state) = 2;
+  - lvgl.image.update:
+      id: img_${uid}
+      src: ${uid}_bg_image
+  - lvgl.widget.show: img_${uid}
+  on_error:
+  - lambda: id(${uid}_img_state) = 0;   # retry on next interval tick
+
+# ── Initial download once the network is up (works with WiFi and Ethernet) ──
+interval:
+- interval: 16s
+  then:
+  - if:
+      condition:
+        lambda: |-
+          return ${ 'true' if (image_url | default('')) != '' else 'false' } &&
+                 id(${uid}_img_state) == 0 &&
+                 network::is_connected();
+      then:
+      - lambda: id(${uid}_img_state) = 1;
+      - component.update: ${uid}_bg_image
+
+
+lvgl:
+  pages:
+  - id: !extend ${page_id | default("main_page")}
+    widgets:
+    - container:
+        id: ${uid}_tile
+        grid_cell_row_pos: ${row}
+        grid_cell_column_pos: ${column}
+        grid_cell_row_span: ${row_span | default(1)}
+        grid_cell_column_span: ${column_span | default(2)}
+        grid_cell_x_align: stretch
+        grid_cell_y_align: stretch
+        widgets:
+        - button:
+            id: button_${uid}
+            clickable: false
+            clip_corner: true
+            radius: ${radius | default(25)}
+            pad_all: 0
+            bg_opa: ${bg_opa | default("COVER")}
+            bg_color: ${bg_color | default(button_off_color)}
+            bg_grad_color: ${bg_grad_color | default(bg_color | default(button_off_color))}
+            bg_grad_dir: ${bg_grad_dir | default("NONE")}
+            bg_main_stop: ${bg_main_stop | default(0)}
+            bg_grad_stop: ${bg_grad_stop | default(255)}
+            widgets:
+            - image:
+                id: img_${uid}
+                src: ${uid}_bg_image
+                align: ${image_alignment | default("center")}
+                opa: ${image_opa | default("COVER")}
+                hidden: true             # shown after successful download
+                x: ${image_x | default(0)}
+                y: ${image_y | default(0)}
+            # Rows: four equal-height lines on top of the background
+            - obj:
+                id: ${uid}_rows
+                width: 100%
+                height: 100%
+                bg_opa: TRANSP
+                border_width: 0
+                pad_all: ${pad_all | default(10)}
+                scrollable: false
+                clickable: false
+                layout:
+                  type: flex
+                  flex_flow: COLUMN
+                  pad_row: 0
+                widgets:
+                # ── Row 1 ──
+                - obj:
+                    width: 100%
+                    flex_grow: 1
+                    bg_opa: TRANSP
+                    border_width: 0
+                    pad_all: 0
+                    scrollable: false
+                    clickable: false
+                    layout:
+                      type: flex
+                      flex_flow: ROW
+                      flex_align_cross: CENTER
+                      pad_column: 4
+                    widgets:
+                    - label:
+                        id: ${uid}_r1_icon
+                        width: ${icon_width | default(40)}
+                        text_font: ${icon_font}
+                        text_color: ${icon_color | default(label_on_color)}
+                        text: "${row1_icon_off | default(row1_icon | default(''))}"
+                    - label:
+                        id: ${uid}_r1_title
+                        flex_grow: 1
+                        long_mode: DOT
+                        text_font: ${title_font | default(text_font)}
+                        text_color: ${title_color | default(label_on_color)}
+                        text: "${row1_title | default('')}"
+                    - label:
+                        id: ${uid}_r1_value
+                        text_font: ${value_font | default(text_font)}
+                        text_color: ${value_color | default(label_on_color)}
+                        text: "--"
+                # ── Row 2 ──
+                - obj:
+                    width: 100%
+                    flex_grow: 1
+                    bg_opa: TRANSP
+                    border_width: 0
+                    pad_all: 0
+                    scrollable: false
+                    clickable: false
+                    layout:
+                      type: flex
+                      flex_flow: ROW
+                      flex_align_cross: CENTER
+                      pad_column: 4
+                    widgets:
+                    - label:
+                        id: ${uid}_r2_icon
+                        width: ${icon_width | default(40)}
+                        text_font: ${icon_font}
+                        text_color: ${icon_color | default(label_on_color)}
+                        text: "${row2_icon_off | default(row2_icon | default(''))}"
+                    - label:
+                        id: ${uid}_r2_title
+                        flex_grow: 1
+                        long_mode: DOT
+                        text_font: ${title_font | default(text_font)}
+                        text_color: ${title_color | default(label_on_color)}
+                        text: "${row2_title | default('')}"
+                    - label:
+                        id: ${uid}_r2_value
+                        text_font: ${value_font | default(text_font)}
+                        text_color: ${value_color | default(label_on_color)}
+                        text: "--"
+                # ── Row 3 ──
+                - obj:
+                    width: 100%
+                    flex_grow: 1
+                    bg_opa: TRANSP
+                    border_width: 0
+                    pad_all: 0
+                    scrollable: false
+                    clickable: false
+                    layout:
+                      type: flex
+                      flex_flow: ROW
+                      flex_align_cross: CENTER
+                      pad_column: 4
+                    widgets:
+                    - label:
+                        id: ${uid}_r3_icon
+                        width: ${icon_width | default(40)}
+                        text_font: ${icon_font}
+                        text_color: ${icon_color | default(label_on_color)}
+                        text: "${row3_icon_off | default(row3_icon | default(''))}"
+                    - label:
+                        id: ${uid}_r3_title
+                        flex_grow: 1
+                        long_mode: DOT
+                        text_font: ${title_font | default(text_font)}
+                        text_color: ${title_color | default(label_on_color)}
+                        text: "${row3_title | default('')}"
+                    - label:
+                        id: ${uid}_r3_value
+                        text_font: ${value_font | default(text_font)}
+                        text_color: ${value_color | default(label_on_color)}
+                        text: "--"
+                # ── Row 4 ──
+                - obj:
+                    width: 100%
+                    flex_grow: 1
+                    bg_opa: TRANSP
+                    border_width: 0
+                    pad_all: 0
+                    scrollable: false
+                    clickable: false
+                    layout:
+                      type: flex
+                      flex_flow: ROW
+                      flex_align_cross: CENTER
+                      pad_column: 4
+                    widgets:
+                    - label:
+                        id: ${uid}_r4_icon
+                        width: ${icon_width | default(40)}
+                        text_font: ${icon_font}
+                        text_color: ${icon_color | default(label_on_color)}
+                        text: "${row4_icon_off | default(row4_icon | default(''))}"
+                    - label:
+                        id: ${uid}_r4_title
+                        flex_grow: 1
+                        long_mode: DOT
+                        text_font: ${title_font | default(text_font)}
+                        text_color: ${title_color | default(label_on_color)}
+                        text: "${row4_title | default('')}"
+                    - label:
+                        id: ${uid}_r4_value
+                        text_font: ${value_font | default(text_font)}
+                        text_color: ${value_color | default(label_on_color)}
+                        text: "--"
+
+# ── Abstract inputs: the data source delivers the values here ──
+script:
+- id: ${uid}_set_1
+  mode: queued
+  parameters:
+    x: string
+  then:
+    - if:
+        condition:
+          lambda: return ${ 'true' if (row1_mode | default('numeric')) == 'binary' else 'false' };
+        then:
+          - if:
+              condition:
+                lambda: |-
+                  auto n = parse_number<float>(x);
+                  return x == "on" || x == "true" || x == "open" || x == "home" ||
+                         (n.has_value() && *n > 0);
+              then:
+                - lvgl.label.update:
+                    id: ${uid}_r1_icon
+                    text: "${row1_icon_on | default(row1_icon | default(''))}"
+                    text_color: ${row1_on_color | default(icon_on_color)}
+                - lvgl.label.update:
+                    id: ${uid}_r1_value
+                    text: "${row1_on_text | default('ON')}"
+              else:
+                - lvgl.label.update:
+                    id: ${uid}_r1_icon
+                    text: "${row1_icon_off | default(row1_icon | default(''))}"
+                    text_color: ${row1_off_color | default(icon_off_color)}
+                - lvgl.label.update:
+                    id: ${uid}_r1_value
+                    text: !lambda |-
+                      if (x == "unavailable" || x == "unknown" || x.empty()) return std::string("--");
+                      return std::string("${row1_off_text | default('OFF')}");
+        else:
+          - lvgl.label.update:
+              id: ${uid}_r1_value
+              text: !lambda |-
+                if (x == "unavailable" || x == "unknown" || x.empty()) return std::string("--");
+                if (${ 'true' if (row1_mode | default('numeric')) == 'text' else 'false' }) return x;
+                auto n = parse_number<float>(x);
+                if (!n.has_value()) return x;
+                char buf[32];
+                snprintf(buf, sizeof(buf), "%.*f", ${row1_precision | default(1)}, *n);
+                std::string s(buf);
+                const char *unit = "${row1_unit | default('')}";
+                if (*unit) { s += ' '; s += unit; }
+                return s;
+
+- id: ${uid}_set_2
+  mode: queued
+  parameters:
+    x: string
+  then:
+    - if:
+        condition:
+          lambda: return ${ 'true' if (row2_mode | default('numeric')) == 'binary' else 'false' };
+        then:
+          - if:
+              condition:
+                lambda: |-
+                  auto n = parse_number<float>(x);
+                  return x == "on" || x == "true" || x == "open" || x == "home" ||
+                         (n.has_value() && *n > 0);
+              then:
+                - lvgl.label.update:
+                    id: ${uid}_r2_icon
+                    text: "${row2_icon_on | default(row2_icon | default(''))}"
+                    text_color: ${row2_on_color | default(icon_on_color)}
+                - lvgl.label.update:
+                    id: ${uid}_r2_value
+                    text: "${row2_on_text | default('ON')}"
+              else:
+                - lvgl.label.update:
+                    id: ${uid}_r2_icon
+                    text: "${row2_icon_off | default(row2_icon | default(''))}"
+                    text_color: ${row2_off_color | default(icon_off_color)}
+                - lvgl.label.update:
+                    id: ${uid}_r2_value
+                    text: !lambda |-
+                      if (x == "unavailable" || x == "unknown" || x.empty()) return std::string("--");
+                      return std::string("${row2_off_text | default('OFF')}");
+        else:
+          - lvgl.label.update:
+              id: ${uid}_r2_value
+              text: !lambda |-
+                if (x == "unavailable" || x == "unknown" || x.empty()) return std::string("--");
+                if (${ 'true' if (row2_mode | default('numeric')) == 'text' else 'false' }) return x;
+                auto n = parse_number<float>(x);
+                if (!n.has_value()) return x;
+                char buf[32];
+                snprintf(buf, sizeof(buf), "%.*f", ${row2_precision | default(1)}, *n);
+                std::string s(buf);
+                const char *unit = "${row2_unit | default('')}";
+                if (*unit) { s += ' '; s += unit; }
+                return s;
+
+- id: ${uid}_set_3
+  mode: queued
+  parameters:
+    x: string
+  then:
+    - if:
+        condition:
+          lambda: return ${ 'true' if (row3_mode | default('numeric')) == 'binary' else 'false' };
+        then:
+          - if:
+              condition:
+                lambda: |-
+                  auto n = parse_number<float>(x);
+                  return x == "on" || x == "true" || x == "open" || x == "home" ||
+                         (n.has_value() && *n > 0);
+              then:
+                - lvgl.label.update:
+                    id: ${uid}_r3_icon
+                    text: "${row3_icon_on | default(row3_icon | default(''))}"
+                    text_color: ${row3_on_color | default(icon_on_color)}
+                - lvgl.label.update:
+                    id: ${uid}_r3_value
+                    text: "${row3_on_text | default('ON')}"
+              else:
+                - lvgl.label.update:
+                    id: ${uid}_r3_icon
+                    text: "${row3_icon_off | default(row3_icon | default(''))}"
+                    text_color: ${row3_off_color | default(icon_off_color)}
+                - lvgl.label.update:
+                    id: ${uid}_r3_value
+                    text: !lambda |-
+                      if (x == "unavailable" || x == "unknown" || x.empty()) return std::string("--");
+                      return std::string("${row3_off_text | default('OFF')}");
+        else:
+          - lvgl.label.update:
+              id: ${uid}_r3_value
+              text: !lambda |-
+                if (x == "unavailable" || x == "unknown" || x.empty()) return std::string("--");
+                if (${ 'true' if (row3_mode | default('numeric')) == 'text' else 'false' }) return x;
+                auto n = parse_number<float>(x);
+                if (!n.has_value()) return x;
+                char buf[32];
+                snprintf(buf, sizeof(buf), "%.*f", ${row3_precision | default(1)}, *n);
+                std::string s(buf);
+                const char *unit = "${row3_unit | default('')}";
+                if (*unit) { s += ' '; s += unit; }
+                return s;
+
+- id: ${uid}_set_4
+  mode: queued
+  parameters:
+    x: string
+  then:
+    - if:
+        condition:
+          lambda: return ${ 'true' if (row4_mode | default('numeric')) == 'binary' else 'false' };
+        then:
+          - if:
+              condition:
+                lambda: |-
+                  auto n = parse_number<float>(x);
+                  return x == "on" || x == "true" || x == "open" || x == "home" ||
+                         (n.has_value() && *n > 0);
+              then:
+                - lvgl.label.update:
+                    id: ${uid}_r4_icon
+                    text: "${row4_icon_on | default(row4_icon | default(''))}"
+                    text_color: ${row4_on_color | default(icon_on_color)}
+                - lvgl.label.update:
+                    id: ${uid}_r4_value
+                    text: "${row4_on_text | default('ON')}"
+              else:
+                - lvgl.label.update:
+                    id: ${uid}_r4_icon
+                    text: "${row4_icon_off | default(row4_icon | default(''))}"
+                    text_color: ${row4_off_color | default(icon_off_color)}
+                - lvgl.label.update:
+                    id: ${uid}_r4_value
+                    text: !lambda |-
+                      if (x == "unavailable" || x == "unknown" || x.empty()) return std::string("--");
+                      return std::string("${row4_off_text | default('OFF')}");
+        else:
+          - lvgl.label.update:
+              id: ${uid}_r4_value
+              text: !lambda |-
+                if (x == "unavailable" || x == "unknown" || x.empty()) return std::string("--");
+                if (${ 'true' if (row4_mode | default('numeric')) == 'text' else 'false' }) return x;
+                auto n = parse_number<float>(x);
+                if (!n.has_value()) return x;
+                char buf[32];
+                snprintf(buf, sizeof(buf), "%.*f", ${row4_precision | default(1)}, *n);
+                std::string s(buf);
+                const char *unit = "${row4_unit | default('')}";
+                if (*unit) { s += ' '; s += unit; }
+                return s;

@@ -1,0 +1,33 @@
+# =====================================================================
+#  image_switch / local – like remote_onlineimage.yaml, but the value
+#  comes from a component on this device.
+#
+#   entity_id:   ID of a sensor (→ mode: numeric), text_sensor or
+#                binary_sensor (→ mode: text, state_1: "on" / state_2: "off")
+#
+#  All other vars (looks, images, layout) as in remote_onlineimage.yaml.
+#  Not available: attribute, history (the history comes from HA).
+#
+#  example:
+#    door_tile: !include
+#      file: draft/ui/image_switch/local_onlineimage.yaml
+#      vars:
+#        uid: door_tile
+#        entity_id: door_contact          # binary_sensor on the device
+#        row: 0
+#        column: 0
+#        state_1: "on"
+#        state_1_label: "Open"
+#        state_1_bg_color: red
+#        state_2: "off"
+#        state_2_label: "Closed"
+# =====================================================================
+
+packages:
+  core: !include _core_onlineimage.yaml
+  source: !include _source_local.yaml
+
+script:
+- id: ${uid}_tap           # not tappable (no history locally)
+  then:
+  - lambda: ""

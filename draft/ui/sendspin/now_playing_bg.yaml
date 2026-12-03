@@ -1,15 +1,14 @@
-# ══════════════════════════════════════════════════════════════════════════════
+# =====================================================================
 #  Sendspin Now-Playing Tile – cover as background
-#  Like sendspin.yaml (title, artist and album of the current Sendspin group,
+#  Like now_playing.yaml (title, artist and album of the current Sendspin group,
 #  e.g. Music Assistant), but the album cover fills the whole tile and the
 #  three text lines sit on semi-transparent, coloured bands so they stay
 #  readable on any cover.
-# ══════════════════════════════════════════════════════════════════════════════
 #
-#  Usage:
+#  usage:
 #    packages:
 #      now_playing: !include
-#        file: draft/ui/sensor/sendspin_bg.yaml
+#        file: draft/ui/sendspin/now_playing_bg.yaml
 #        vars:
 #          uid: np
 #          page_id: main_page
@@ -17,11 +16,11 @@
 #          column: 4
 #          column_span: 2
 #
-#  Required vars:
+#  required vars:
 #    uid                  Unique prefix for all IDs of this tile
 #    row, column          Grid position on the page
 #
-#  Optional vars:         (default)
+#  optional vars:         (default)
 #    page_id              main_page      Page the tile is added to
 #    row_span             1
 #    column_span          1
@@ -64,21 +63,20 @@
 #    bg_main_stop         0
 #    bg_grad_stop         255
 #
-#  Notes:
+#  notes:
 #    - Empty lines (e.g. no album) are hidden, including their band.
 #    - The tile has no padding, so the cover reaches the edges; the bands are
 #      inset by `inset` px (default 8).
-#    - Each instance creates its own Sendspin hub (uid prefix), like sendspin.yaml;
+#    - Each instance creates its own Sendspin hub (uid prefix), like now_playing.yaml;
 #      several instances on different pages work side by side.
 #    - RAM: two cover buffers of image_width x image_height x 2 bytes
 #      (256x256 ≈ 2 x 128 kB) plus the fallback image.
 #
-#  Exposed IDs:
+#  exposed IDs:
 #    ${uid}_tile, button_${uid}, ${uid}_cover_widget, ${uid}_album_slot,
 #    ${uid}_album_art, value_title_${uid}, value_artist_${uid},
 #    value_album_${uid}, ${uid}_sync_state
-# ══════════════════════════════════════════════════════════════════════════════
-
+# =====================================================================
 
 globals:
 - id: ${uid}_current_title

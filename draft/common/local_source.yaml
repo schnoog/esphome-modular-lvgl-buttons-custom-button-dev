@@ -1,0 +1,47 @@
+# =====================================================================
+#  local_source – delivers the value of a LOCAL component to a script
+#  (INTERNAL – included by the local_*.yaml tiles)
+#
+#  vars:
+#    src_entity:      ID of a sensor, text_sensor or binary_sensor
+#    src_script:      script with ONE parameter "x"
+#    src_param_type:  float | string                     (default: float)
+#
+#  Conversion:            float                string
+#    sensor               value                "%g"
+#    text_sensor          number or NAN        unchanged
+#    binary_sensor        1.0 / 0.0            "on" / "off"
+#
+#  Why not !extend?  That would need a different top-level key depending
+#  on the component type (sensor:/text_sensor:/binary_sensor:) – a package
+#  cannot make that variable. The callback works with all three, and
+#  several tiles can use the same component.
+# =====================================================================
+
+esphome:
+  on_boot:
+  - priority: -100
+    then:
+    - lambda: |-
+        auto *c = id(${src_entity});
+        auto cb = [](const auto &st) {
+          using T = std::decay_t<decltype(st)>;
+          std::string s;
+          float f;
+          if constexpr (std::is_same_v<T, std::string>) {
+            s = st;
+            f = parse_number<float>(st).value_or(NAN);
+          } else if constexpr (std::is_same_v<T, bool>) {
+            s = st ? "on" : "off";
+            f = st ? 1.0f : 0.0f;
+          } else {
+            char buf[24];
+            snprintf(buf, sizeof(buf), "%g", (double) st);
+            s = buf;
+            f = st;
+          }
+          (void) s; (void) f;
+          id(${src_script})->execute(${ 's' if (src_param_type | default('float')) == 'string' else 'f' });
+        };
+        c->add_on_state_callback(cb);
+        if (c->has_state()) cb(c->state);

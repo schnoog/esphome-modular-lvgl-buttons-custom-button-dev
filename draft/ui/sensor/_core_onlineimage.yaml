@@ -1,53 +1,12 @@
-# Remote sensor tile with optional online background image.
-# Displays a live value from a Home Assistant sensor entity.
-# Optional: tap opens a history chart (see `history` var).
+# =====================================================================
+#  sensor (online image) – shared core (INTERNAL, do not include directly)
+#  Included by remote_onlineimage.yaml and local_onlineimage.yaml;
+#  all vars are documented there.
 #
-# vars:
-#   uid:                   unique identifier
-#   entity_id:             HA sensor entity, e.g. "sensor.outdoor_temperature"
-#   attribute:             HA attribute to display instead of state (optional, default: state)
-#   row:                   grid row
-#   column:                grid column
-#   text:                  sensor name shown on tile   (optional – label hidden if omitted)
-#   icon:                  icon glyph                  (optional – icon hidden if omitted)
-#   bg_opa:                background opacity. 0%-100% or TRANSP / COVER (optional, default: COVER)
-#   unit:                  unit string appended to value, e.g. "°C" (optional, default "")
-#   precision:             decimal places                           (optional, default 1)
-#   row_span:              (default: 1)
-#   column_span:           (default: 1)
-#   page_id:               parent page (default: main_page)
-#   history:               chart period on tap: 6h | 1d | 7d (optional – no tap action if omitted;
-#                          needs draft/ui/popup/history_chart.yaml included once)
-#   label_font:            font for the label
-#   sensor_font:           font for the sensor value
-#
-#   icon_alignment:        LVGL align of the icon  (default: top_left)
-#   label_alignment:       LVGL align of the label (default: bottom_left)
-#   value_alignment:       LVGL align of the value (default: top_right)
-#
-#   image_url:             URL of a PNG/JPEG background image (optional – no image if omitted)
-#   image_width:           image is scaled to fit inside this width  (default: 128)
-#   image_height:          image is scaled to fit inside this height (default: 128)
-#                          (aspect ratio is preserved)
-#   image_format:          AUTO | PNG | JPEG | BMP | QOI   (default: AUTO, needs a correct
-#                          Content-Type from the server – set explicitly if decoding fails)
-#   image_alignment:       LVGL align of the image (default: center)
-#   image_opa:             opacity of the image, e.g. 60% to keep text readable (default: COVER)
-#   image_update_interval: re-download interval, e.g. 15min (default: never = load once)
-#
-#   -- background: plain colour or gradient; a background image, if any, is drawn on top --
-#   bg_color:               main colour                             (default: $button_off_color)
-#   bg_grad_dir:            NONE | VER | HOR                        (default: NONE = plain colour)
-#   bg_grad_color:          second gradient colour                  (default: bg_color)
-#   bg_main_stop:           0..255 where bg_color starts to fade    (default: 0)
-#   bg_grad_stop:           0..255 where bg_grad_color is reached   (default: 255)
-#
-# Notes:
-#   - Icon/label are always created but hidden when not passed (ESPHome packages
-#     cannot omit widgets conditionally).
-#   - The online_image is always declared (it requires a URL). Without image_url it
-#     gets a dummy URL and is never downloaded.
-#   - Requires http_request (declared below; settings in your main config win).
+#  script contract:
+#    ${uid}_set_value(x: float)  ← to be called by the data source
+#    ${uid}_sync_state           value → label (precision, unit)
+# =====================================================================
 
 globals:
 - id: ${uid}_current_value
@@ -118,7 +77,7 @@ lvgl:
             - script.execute:
                 id: hist_open
                 title: "${text | default('')}"
-                e1: "${entity_id}"
+                e1: "${history_entity | default(entity_id)}"
                 e2: ""
                 range: "${history | default('6h')}"
             widgets:
@@ -160,18 +119,15 @@ lvgl:
                 y: ${value_y | default(0)}
                 x: ${value_x | default(0)}
 
-# ── Subscribe to the HA sensor state ─────────────────────────────────────────
-sensor:
-- platform: homeassistant
-  id: ${uid}_ha_value
-  entity_id: ${entity_id}
-  attribute: ${attribute | default("")}
-  internal: true
-  on_value:
+script:
+# Abstract input: the data source (remote/local) delivers the value here
+- id: ${uid}_set_value
+  parameters:
+    x: float
+  then:
   - lambda: id(${uid}_current_value) = x;
   - script.execute: ${uid}_sync_state
 
-script:
 - id: ${uid}_sync_state
   then:
   - lvgl.label.update:

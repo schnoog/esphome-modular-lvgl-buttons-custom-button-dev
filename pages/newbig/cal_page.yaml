@@ -16,19 +16,36 @@ packages:
 # ##PAGE5
  #PageContent
 
-
-
-  mycalendar: !include
-    file: ../../draft/ui/calendar/calendar_backend.yaml
+  # Ein Include = Backend + Widget; landet per !extend auf cal_page
+  cal_family: !include
+    file: ../../draft/ui/calendar/calendar.yaml
     vars:
+      uid: cal_family
+      page_id: cal_page
       cal_sensor: sensor.display_kalender
+      offset_entity: input_number.display_kalender_offset
+      home_page: main_page
       month_names: ["Januar", "Februar", "März", "April", "Mai", "Juni",
                     "Juli", "August", "September", "Oktober", "November", "Dezember"]
+      weekday_names: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
       day_format: "{day}. {month}"
       today_format: "Heute, {day}. {month}"
       text_events: "Termine"
       text_all_day: "ganztags"
       text_no_events: "Keine Termine"
+      title_placeholder: "Kalender"
+      events_placeholder: "Termine"
+      home_label: "Start"
+      # Nunito (GF_Latin_Core) statt Montserrat → Umlaute in "März" und Terminnamen
+      title_font: nunito_28
+      cell_font: nunito_24
+      header_font: nunito_24
+      event_font: nunito_20
+      weekday_font: nunito_18
+      # Farben passend zu den Navy-Kacheln von newbig
+      container_color: "0x18213A"
+      container_opa: 60%
+      panel_color: "0x2A3A5C"
 
 
 # ── Seitendefinition ──
@@ -39,13 +56,5 @@ lvgl:
       bg_color: 0x18213A      # Fallback
       bg_opa: COVER
       bg_grad: page_bg_grad
-      <<: !include ../../esphome-modular-lvgl-buttons/common/swipe_navigation.yaml      
-      widgets:
-        - !include
-          file: ../../draft/ui/calendar/calendar_widget.yaml
-          vars:
-            weekday_names: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
-            title_placeholder: "Kalender"
-            events_placeholder: "Termine"
-            home_page: main_page
-            home_label: "Start"
+      <<: !include ../../esphome-modular-lvgl-buttons/common/swipe_navigation.yaml
+      # Inhalt kommt aus dem Package "cal_family" oben

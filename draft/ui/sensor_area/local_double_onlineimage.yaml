@@ -1,0 +1,24 @@
+# =====================================================================
+#  sensor_area / local double – like remote_double_onlineimage.yaml, but
+#  both values come from components on this device.
+#
+#   sensor_entity1/2:   IDs of local sensors (or text_sensors with a number)
+#   history_entity1/2:  HA entities for the history on tap (only with "history")
+#
+#  All other vars as in remote_double_onlineimage.yaml.
+# =====================================================================
+
+packages:
+  core: !include _core_double_onlineimage.yaml
+  source_1: !include
+    file: ../../common/local_source.yaml
+    vars:
+      src_entity: ${sensor_entity1}
+      src_script: ${uid}_set_1
+      src_param_type: float
+  source_2: !include
+    file: ../../common/local_source.yaml
+    vars:
+      src_entity: ${sensor_entity2}
+      src_script: ${uid}_set_2
+      src_param_type: float

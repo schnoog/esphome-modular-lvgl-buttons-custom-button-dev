@@ -19,7 +19,7 @@
 #        date_format: "{weekday}, {day}."
 #        today_label: "Heute"
 #        tomorrow_label: "Morgen"
-#        no_hourly_text: "Für diesen Tag gibt es keine Stundenwerte"
+#        no_hourly_text: "Für diesen Tag gibt es keine Stundenwerte"   # German example
 #        home_label: "Start"
 #
 #  vars:
@@ -45,6 +45,11 @@
 #    card_width:        (default: 112)          card_height:  (default: 136)
 #    card_color:        (default: 0x000000)     card_opa:     card background opacity, 0..255 (default: 80)
 #    pad_all:           padding of the page content               (default: 12)
+#    nav_btn_color:     < > buttons                               (default: 0x2C2C2E)
+#    home_btn_color:    home button                               (default: 0x3A3A3C)
+#    pressed_color:     pressed state of all buttons              (default: 0x48484A)
+#    nav_font:          < > symbols (needs LV symbol glyphs)      (default: montserrat_28)
+#    home_font:         home button (needs LV symbol glyphs)      (default: montserrat_20)
 #
 #  notes:
 #    - The cards are created at runtime, as many as the day has hours.
@@ -74,6 +79,11 @@ defaults:
   card_height: 136
   card_color: "0x000000"
   card_opa: 80
+  nav_btn_color: "0x2C2C2E"
+  home_btn_color: "0x3A3A3C"
+  pressed_color: "0x48484A"
+  nav_font: montserrat_28
+  home_font: montserrat_20
 
 
 script:
@@ -231,13 +241,13 @@ lvgl:
                     width: 64
                     height: 64
                     radius: 32
-                    bg_color: 0x2C2C2E
+                    bg_color: ${nav_btn_color}
                     shadow_width: 0
-                    text_font: montserrat_28
-                    text_color: 0xFFFFFF
+                    text_font: ${nav_font}
+                    text_color: ${text_color}
                     text: ""            # LV_SYMBOL_LEFT
                     pressed:
-                      bg_color: 0x48484A
+                      bg_color: ${pressed_color}
                     disabled:
                       opa: 30%
                     on_click:
@@ -290,13 +300,13 @@ lvgl:
                     width: 64
                     height: 64
                     radius: 32
-                    bg_color: 0x2C2C2E
+                    bg_color: ${nav_btn_color}
                     shadow_width: 0
-                    text_font: montserrat_28
-                    text_color: 0xFFFFFF
+                    text_font: ${nav_font}
+                    text_color: ${text_color}
                     text: ""            # LV_SYMBOL_RIGHT
                     pressed:
-                      bg_color: 0x48484A
+                      bg_color: ${pressed_color}
                     disabled:
                       opa: 30%
                     on_click:
@@ -333,12 +343,12 @@ lvgl:
                     pad_left: 20
                     pad_right: 20
                     radius: 12
-                    bg_color: 0x3A3A3C
+                    bg_color: ${home_btn_color}
                     shadow_width: 0
-                    text_color: 0xFFFFFF
-                    text_font: montserrat_20
+                    text_color: ${text_color}
+                    text_font: ${home_font}
                     text: "  ${home_label}"     # LV_SYMBOL_HOME
                     pressed:
-                      bg_color: 0x48484A
+                      bg_color: ${pressed_color}
                     on_click:
                       - lvgl.page.show: ${home_page}

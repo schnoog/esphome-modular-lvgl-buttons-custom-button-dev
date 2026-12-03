@@ -1,28 +1,30 @@
-# Shared camera snapshot source
-# One online_image that any number of LVGL image widgets can show (src: <uid>).
-# The snapshot is only downloaded while at least one registered widget is visible
-# (on the active page or on the top layer, e.g. a popup); a widget becoming visible
-# triggers an immediate refresh. After each download every registered widget is
-# refreshed.
+# =====================================================================
+#  Shared camera snapshot source
+#  One online_image that any number of LVGL image widgets can show (src: <uid>).
+#  The snapshot is only downloaded while at least one registered widget is visible
+#  (on the active page or on the top layer, e.g. a popup); a widget becoming visible
+#  triggers an immediate refresh. After each download every registered widget is
+#  refreshed.
 #
-# Consumers must register their image widget once at boot, because LVGL drops the
-# src while the image is still empty (so the widgets cannot be found via their src):
-#   esphome:
-#     on_boot:
-#       - priority: -100
-#         then:
-#           - lambda: 'id(<uid>_widgets).push_back(id(<image widget id>));'
-# draft/ui/page/page_cameratile.yaml (source: <uid>) does this itself.
+#  Consumers must register their image widget once at boot, because LVGL drops the
+#  src while the image is still empty (so the widgets cannot be found via their src):
+#    esphome:
+#      on_boot:
+#        - priority: -100
+#          then:
+#            - lambda: 'id(<uid>_widgets).push_back(id(<image widget id>));'
+#  draft/ui/page/page_cameratile.yaml (source: <uid>) does this itself.
 #
-# vars:
-#   uid:             id of the online_image (use it as `src:` / `source:`)
-#   camera_url:      URL returning a JPEG snapshot
-#   update_interval: refresh interval while visible (default: 10s)
-#   image_width:     max. image width,  image is scaled to fit (default: 256)
-#   image_height:    max. image height, image is scaled to fit (default: 150)
-#   buffer_size:     download chunk per loop() in bytes (default: 2048). online_image reads
-#                    up to this many bytes in one blocking call; the default 64 KB pulls the
-#                    whole JPEG at once and stalls the main loop (rtttl/audio drop-outs).
+#  vars:
+#    uid:             id of the online_image (use it as `src:` / `source:`)
+#    camera_url:      URL returning a JPEG snapshot
+#    update_interval: refresh interval while visible (default: 10s)
+#    image_width:     max. image width,  image is scaled to fit (default: 256)
+#    image_height:    max. image height, image is scaled to fit (default: 150)
+#    buffer_size:     download chunk per loop() in bytes (default: 2048). online_image reads
+#                     up to this many bytes in one blocking call; the default 64 KB pulls the
+#                     whole JPEG at once and stalls the main loop (rtttl/audio drop-outs).
+# =====================================================================
 
 globals:
   # image widgets showing this source (filled by the consumers at boot)

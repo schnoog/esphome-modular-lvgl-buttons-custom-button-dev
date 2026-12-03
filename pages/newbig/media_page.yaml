@@ -33,7 +33,7 @@ packages:
 
   # Spalte 0 (1)
   media_vero_play_yoga_akt_btn: !include
-    file: ../../draft/ui/button/remote_remoteimage.yaml
+    file: ../../draft/ui/button/remote_onlineimage.yaml
     vars:
       uid: media_vero_play_yoga_akt_btn
       entity_id: "script.vero_play_yoga_neu"
@@ -51,7 +51,7 @@ packages:
       image_height: 150
 
   media_vero_play_seefunk_btn: !include
-    file: ../../draft/ui/button/remote_remoteimage.yaml
+    file: ../../draft/ui/button/remote_onlineimage.yaml
     vars:
       uid: media_vero_play_seefunk_btn
       entity_id: "script.ma_radio_seefunk_all"
@@ -69,7 +69,7 @@ packages:
       image_height: 150
 
   media_vero_play_badenfm_nd_btn: !include
-    file: ../../draft/ui/button/remote_remoteimage.yaml
+    file: ../../draft/ui/button/remote_onlineimage.yaml
     vars:
       uid: media_vero_play_badenfm_nd_btn
       entity_id: "script.ma_radio_badenfm_all"
@@ -88,7 +88,7 @@ packages:
 
   # Spalte 1 (2)
   media_vero_play_yoga_alt_btn: !include
-    file: ../../draft/ui/button/remote_remoteimage.yaml
+    file: ../../draft/ui/button/remote_onlineimage.yaml
     vars:
       uid: media_vero_play_yoga_alt_btn
       entity_id: "script.vero_play_yoga_alt"
@@ -106,7 +106,7 @@ packages:
       image_height: 150
 
   media_vero_play_swr1_btn: !include
-    file: ../../draft/ui/button/remote_remoteimage.yaml
+    file: ../../draft/ui/button/remote_onlineimage.yaml
     vars:
       uid: media_vero_play_swr1_btn
       entity_id: "script.ma_radio_swr1_all"
@@ -124,7 +124,7 @@ packages:
       image_height: 150
 
   media_vero_play_swr4_btn: !include
-    file: ../../draft/ui/button/remote_remoteimage.yaml
+    file: ../../draft/ui/button/remote_onlineimage.yaml
     vars:
       uid: media_vero_play_swr4_btn
       entity_id: "script.ma_radio_swr4_all"
@@ -146,7 +146,7 @@ packages:
   # Spalte 2 (3)
 
   media_vero_play_swr3_btn: !include
-    file: ../../draft/ui/button/remote_remoteimage.yaml
+    file: ../../draft/ui/button/remote_onlineimage.yaml
     vars:
       uid: media_vero_play_swr3_btn
       entity_id: "script.ma_radio_swr3_all"
@@ -164,7 +164,7 @@ packages:
       image_height: 150
 
   media_vero_play_oldieantenne_btn: !include
-    file: ../../draft/ui/button/remote_remoteimage.yaml
+    file: ../../draft/ui/button/remote_onlineimage.yaml
     vars:
       uid: media_vero_play_oldieantenne_btn
       entity_id: "script.ma_radio_oldieantenne_all"
@@ -184,7 +184,7 @@ packages:
   # Spalte 3 (4)
 
   media_vero_play_badenfm_btn: !include
-    file: ../../draft/ui/button/remote_remoteimage.yaml
+    file: ../../draft/ui/button/remote_onlineimage.yaml
     vars:
       uid: media_vero_play_badenfm_btn
       entity_id: "script.ma_radio_badenfm_all_duplizieren"
@@ -203,7 +203,7 @@ packages:
 
 
   media_mp_stream_stop_btn: !include
-    file: ../../draft/ui/button/remote_remoteimage.yaml
+    file: ../../draft/ui/button/remote_onlineimage.yaml
     vars:
       uid: media_mp_stream_stop_btn
       entity_id: "script.ma_stopp"
@@ -225,7 +225,7 @@ packages:
 
   # Spalte 4 (5)
   media_avr_tv_btn: !include
-    file: ../../draft/ui/button/remote_remoteimage.yaml
+    file: ../../draft/ui/button/remote_onlineimage.yaml
     vars:
       uid: media_avr_tv_btn
       entity_id: "script.avr_media_tv"
@@ -243,7 +243,7 @@ packages:
       image_height: 150
 
   media_avr_mp_btn: !include
-    file: ../../draft/ui/button/remote_remoteimage.yaml
+    file: ../../draft/ui/button/remote_onlineimage.yaml
     vars:
       uid: media_avr_mp_btn
       entity_id: "script.avr_media_mp"
@@ -261,7 +261,7 @@ packages:
       image_height: 150
 
   media_avr_aux_btn: !include
-    file: ../../draft/ui/button/remote_remoteimage.yaml
+    file: ../../draft/ui/button/remote_onlineimage.yaml
     vars:
       uid: media_avr_aux_btn
       entity_id: "script.avr_media_aux"
@@ -281,7 +281,7 @@ packages:
   # Spalte 5 (6)
 
   media_tv_pwr_btn: !include
-    file: ../../draft/ui/button/remote_remoteimage.yaml
+    file: ../../draft/ui/button/remote_onlineimage.yaml
     vars:
       uid: media_tv_pwr_btn
       entity_id: "script.tv_power"
@@ -299,7 +299,7 @@ packages:
       image_height: 150
 
   media_avr_power_btn: !include
-    file: ../../draft/ui/button/remote_remoteimage.yaml
+    file: ../../draft/ui/button/remote_onlineimage.yaml
     vars:
       uid: media_avr_power_btn
       entity_id: "script.avr_power"
@@ -317,7 +317,7 @@ packages:
       image_height: 150
 
   media_avr_mute_btn: !include
-    file: ../../draft/ui/button/remote_remoteimage.yaml
+    file: ../../draft/ui/button/remote_onlineimage.yaml
     vars:
       uid: media_avr_mute_btn
       entity_id: "script.avr_vol_mute"
@@ -338,7 +338,7 @@ packages:
 
 
   media_avr_vol_down_btn: !include
-    file: ../../draft/ui/button/remote_remoteimage.yaml
+    file: ../../draft/ui/button/remote_onlineimage.yaml
     vars:
       uid: media_avr_vol_down_btn
       entity_id: "script.avr_vol_down"
@@ -357,7 +357,7 @@ packages:
       image_height: 150
 
   media_avr_vol_up_btn: !include
-    file: ../../draft/ui/button/remote_remoteimage.yaml
+    file: ../../draft/ui/button/remote_onlineimage.yaml
     vars:
       uid: media_avr_vol_up_btn
       entity_id: "script.avr_vol_up"
@@ -379,7 +379,7 @@ packages:
 
 
   now_playing_media: !include
-    file: ../../draft/ui/sensor/sendspin.yaml
+    file: ../../draft/ui/sendspin/now_playing.yaml
     vars:
       uid: np_media
       row: 0

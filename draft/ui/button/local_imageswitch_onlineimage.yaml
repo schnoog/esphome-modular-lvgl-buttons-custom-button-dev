@@ -1,0 +1,66 @@
+# =====================================================================
+#  button / local_imageswitch – like remote_imageswitch_onlineimage.yaml,
+#  but value AND action are local on this device.
+#
+#   entity_id:        ID of a sensor / text_sensor / binary_sensor on the device
+#   state_N_script:   ID of a script run on tap in look N (optional)
+#   default_script:   script for the default look (optional)
+#
+#  All look, image and layout vars as in image_switch/remote_onlineimage.yaml.
+#
+#  example (toggle a relay, the look follows the binary_sensor):
+#    pump_btn: !include
+#     file: draft/ui/button/local_imageswitch_onlineimage.yaml
+#     vars:
+#       uid: pump_btn
+#       entity_id: pump_running
+#       row: 0
+#       column: 0
+#       state_1: "on"
+#       state_1_label: "Running"
+#       state_1_script: pump_off
+#       state_2: "off"
+#       state_2_label: "Off"
+#       state_2_script: pump_on
+# =====================================================================
+
+packages:
+  core: !include
+    file: ../image_switch/_core_onlineimage.yaml
+    vars:
+      tap_enabled: true
+  source: !include ../image_switch/_source_local.yaml
+
+script:
+- id: ${uid}_noop
+  then:
+  - lambda: ""
+
+# ── Tap: script of the look currently shown ─────────────────────────────
+- id: ${uid}_tap
+  then:
+  - if:
+      condition:
+        lambda: return id(${uid}_state_idx) == 0;
+      then:
+      - script.execute: ${default_script | default(uid ~ '_noop')}
+  - if:
+      condition:
+        lambda: return id(${uid}_state_idx) == 1;
+      then:
+      - script.execute: ${state_1_script | default(uid ~ '_noop')}
+  - if:
+      condition:
+        lambda: return id(${uid}_state_idx) == 2;
+      then:
+      - script.execute: ${state_2_script | default(uid ~ '_noop')}
+  - if:
+      condition:
+        lambda: return id(${uid}_state_idx) == 3;
+      then:
+      - script.execute: ${state_3_script | default(uid ~ '_noop')}
+  - if:
+      condition:
+        lambda: return id(${uid}_state_idx) == 4;
+      then:
+      - script.execute: ${state_4_script | default(uid ~ '_noop')}

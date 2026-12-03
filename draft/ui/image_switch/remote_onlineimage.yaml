@@ -1,0 +1,101 @@
+# =====================================================================
+#  image_switch / remote – tile whose look depends on the value of an HA entity
+#
+#  Up to 4 values (state_1 … state_4) get their own background
+#  (colour/gradient), their own online image and their own display text.
+#  Anything that does not match (e.g. "unavailable") shows the default look.
+#
+#  comparison modes (var mode):
+#
+#  mode: text   (default)
+#    Look N applies if the value EQUALS state_N (case-insensitive).
+#    state_1 → state_4 are checked in order, the first match wins.
+#    Typical: HVAC mode "off"/"heat"/"auto", select, input_select, on/off.
+#    Display: state_N_label, otherwise the raw value.
+#
+#  mode: numeric
+#    state_N is a THRESHOLD: look N applies if value > state_N.
+#    If several match, the HIGHEST threshold wins – so the order of the
+#    state_N does not matter. No match or no numeric value → default look.
+#    Display: state_N_label, otherwise the number with precision + unit
+#    ("--" without a value).
+#
+#    Example battery power (discharging = default, charging = look 1):
+#      mode: numeric
+#      state_1: "0"                 # > 0 W → charging
+#      bg_color: $grad_entladen_top       state_1_bg_color: $grad_laden_top
+#      image_url: ".../entladen.png"      state_1_image_url: ".../laden.png"
+#
+#    Example traffic light with three levels:
+#      state_1: "20"   state_1_bg_color: orange    # > 20
+#      state_2: "35"   state_2_bg_color: red       # > 35 (wins over state_1)
+#
+#  Tap: opens the history if "history" is set, otherwise nothing.
+#  For an action on tap → button/remote_imageswitch_onlineimage.yaml
+#
+#  vars:
+#    uid:                   unique prefix
+#    entity_id:             HA entity, e.g. "climate.living_room" / "sensor.battery_power"
+#    attribute:             attribute instead of state (optional, e.g. hvac_action)
+#    mode:                  text | numeric                      (default: text)
+#    row, column:           grid position
+#    row_span, column_span: (default: 1)
+#    page_id:               page (default: main_page)
+#    text:                  tile name  (optional – hidden if empty)
+#    icon:                  icon glyph (optional – hidden if empty)
+#    history:               6h | 1d | 7d – history on tap (optional;
+#                          needs draft/ui/popup/history_chart.yaml, which must be
+#                          included anyway because the tap script references it)
+#    unit, precision:       mode numeric only (default: "", 1)
+#    show_value:            false = hide the value, e.g. when the image already
+#                          shows the state (default: true)
+#    label_font:            font of the tile name          (default: $text_font)
+#    sensor_font:           font of the value              (default: $text_font;
+#                          mode text needs letter glyphs!)
+#    icon_alignment / label_alignment / value_alignment     (top_left / bottom_left / top_right)
+#    icon_x/_y, label_x/_y, value_x/_y, image_x/_y          fine offset in px (default: 0)
+#    bg_opa:                background opacity            (default: COVER)
+#
+#    image_width/height:    images are scaled into this box (default: 128 x 128)
+#    image_format:          AUTO | PNG | JPEG | BMP | QOI  (default: AUTO)
+#    image_alignment:       LVGL alignment of the image    (default: center)
+#    image_opa:             image opacity                  (default: COVER)
+#    image_update_interval: reload, e.g. 15min             (default: never)
+#
+#    -- default look --
+#    bg_color:              background                     (default: $button_off_color)
+#    bg_grad_color:         2nd gradient colour            (default: bg_color)
+#    bg_grad_dir:           NONE | VER | HOR, all looks    (default: NONE)
+#    image_url:             image (optional; also the fallback for looks without an image)
+#
+#    -- looks N = 1 … 4 (all optional) --
+#    state_N:               comparison value or threshold. IN QUOTES:
+#                          "off", "on" (otherwise YAML boolean!), "0"
+#    state_N_label:         text instead of the value, e.g. "Off"
+#    state_N_bg_color:      background                     (default: default look)
+#    state_N_bg_grad_color: 2nd gradient colour            (default: state_N_bg_color)
+#    state_N_image_url:     image                          (default: image_url)
+#
+#  notes:
+#    - All 5 online_images are always declared; without a URL they get a
+#     dummy URL and are never downloaded (no RAM).
+#    - Images are downloaded one after another (no parallel HTTP requests).
+# =====================================================================
+
+packages:
+  core: !include _core_onlineimage.yaml
+  source: !include _source_remote.yaml
+
+script:
+- id: ${uid}_tap
+  then:
+  - if:
+      condition:
+        lambda: return ${ 'true' if (history | default('')) != '' else 'false' };
+      then:
+      - script.execute:
+          id: hist_open
+          title: "${text | default('')}"
+          e1: "${entity_id}"
+          e2: ""
+          range: "${history | default('6h')}"

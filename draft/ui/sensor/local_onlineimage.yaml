@@ -1,0 +1,30 @@
+# =====================================================================
+#  sensor / local (online image) – like remote_onlineimage.yaml, but the
+#  value comes from a component on this device.
+#
+#   entity_id:       ID of a sensor (also a text_sensor with a number, binary_sensor → 1/0)
+#   history_entity:  HA entity whose history is shown on tap
+#                    (only together with "history"; the history always comes from HA)
+#
+#  All other vars (layout, image, background) as in remote_onlineimage.yaml.
+#  Not available: attribute.
+#
+#  example:
+#    cpu_temp_tile: !include
+#      file: draft/ui/sensor/local_onlineimage.yaml
+#      vars:
+#        uid: cpu_temp_tile
+#        entity_id: cpu_temperature
+#        row: 0
+#        column: 0
+#        text: "CPU"
+#        unit: "°C"
+# =====================================================================
+
+packages:
+  core: !include _core_onlineimage.yaml
+  source: !include
+    file: ../../common/local_source.yaml
+    vars:
+      src_entity: ${entity_id}
+      src_script: ${uid}_set_value

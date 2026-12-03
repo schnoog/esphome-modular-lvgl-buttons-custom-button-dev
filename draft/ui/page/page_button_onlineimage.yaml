@@ -1,41 +1,43 @@
-# Page button tile with remote image — navigates to another LVGL page on tap.
-# Optional background image is downloaded from a URL (online_image) once the
-# network is up; icon and label are drawn on top of it.
+# =====================================================================
+#  Page button tile with remote image – navigates to another LVGL page on tap.
+#  Optional background image is downloaded from a URL (online_image) once the
+#  network is up; icon and label are drawn on top of it.
 #
-# vars:
-#   uid:                    unique identifier (also used as container ID)
-#   row:                    grid row
-#   column:                 grid column
-#   text:                   label shown bottom left (optional – hidden if omitted)
-#   icon:                   icon glyph shown top left (optional – hidden if omitted)
-#   click_page:             page to show on tap                     (default: main_page)
-#   row_span:               (default: 1)
-#   column_span:            (default: 1)
-#   page_id:                parent page                             (default: main_page)
-#   image_url:              image URL (optional; if not set, no image is loaded)
-#   image_format:           image format                            (default: AUTO)
-#   image_width:            image width in px                       (default: 128)
-#   image_height:           image height in px                      (default: 128)
-#   image_update_interval:  re-download interval, e.g. "30min"      (default: never)
-#   image_alignment:        image alignment inside the tile         (default: center)
-#   image_x:                image x offset                          (default: 0)
-#   image_y:                image y offset                          (default: 0)
-#   image_opa:              image opacity. 0%-100% or TRANSP/COVER  (default: COVER)
+#  vars:
+#    uid:                    unique identifier (also used as container ID)
+#    row:                    grid row
+#    column:                 grid column
+#    text:                   label shown bottom left (optional – hidden if omitted)
+#    icon:                   icon glyph shown top left (optional – hidden if omitted)
+#    click_page:             page to show on tap                     (default: main_page)
+#    row_span:               (default: 1)
+#    column_span:            (default: 1)
+#    page_id:                parent page                             (default: main_page)
+#    image_url:              image URL (optional; if not set, no image is loaded)
+#    image_format:           image format                            (default: AUTO)
+#    image_width:            image width in px                       (default: 128)
+#    image_height:           image height in px                      (default: 128)
+#    image_update_interval:  re-download interval, e.g. "30min"      (default: never)
+#    image_alignment:        image alignment inside the tile         (default: center)
+#    image_x:                image x offset                          (default: 0)
+#    image_y:                image y offset                          (default: 0)
+#    image_opa:              image opacity. 0%-100% or TRANSP/COVER  (default: COVER)
 #
-#   -- background: plain colour or gradient; a background image, if any, is drawn on top --
-#   bg_color:               main colour                             (default: $button_off_color)
-#   bg_grad_dir:            NONE | VER | HOR                        (default: NONE = plain colour)
-#   bg_grad_color:          second gradient colour                  (default: bg_color)
-#   bg_main_stop:           0..255 where bg_color starts to fade    (default: 0)
-#   bg_grad_stop:           0..255 where bg_grad_color is reached   (default: 255)
+#    -- background: plain colour or gradient; a background image, if any, is drawn on top --
+#    bg_color:               main colour                             (default: $button_off_color)
+#    bg_grad_dir:            NONE | VER | HOR                        (default: NONE = plain colour)
+#    bg_grad_color:          second gradient colour                  (default: bg_color)
+#    bg_main_stop:           0..255 where bg_color starts to fade    (default: 0)
+#    bg_grad_stop:           0..255 where bg_grad_color is reached   (default: 255)
 #
-# requires:
-#   $icon_font, $label_off_color (theme), network connection
+#  requires:
+#    $icon_font, $label_off_color (theme), network connection
 #
-# notes:
-#   - Download is attempted every 10 s until it succeeds; on error it retries.
-#   - The image stays hidden until the first successful download.
-#   - RAM: width x height x 3 bytes (RGB565 + alpha), 128x128 ≈ 48 kB.
+#  notes:
+#    - Download is attempted every 10 s until it succeeds; on error it retries.
+#    - The image stays hidden until the first successful download.
+#    - RAM: width x height x 3 bytes (RGB565 + alpha), 128x128 ≈ 48 kB.
+# =====================================================================
 
 globals:
 - id: ${uid}_current_value

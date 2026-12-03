@@ -1,79 +1,14 @@
-# Remote number stepper tile — shows the value of a Home Assistant number
-# entity (e.g. "number.thermostat_hc1_party") and sets it with − / + buttons
-# via number.set_value. Background: plain colour or gradient, optionally with
-# a remote image (online_image) on top; label, value and buttons above it.
+# =====================================================================
+#  number (online image) – stepper tile, shared core (INTERNAL)
+#  Included by remote_onlineimage.yaml and local_onlineimage.yaml;
+#  all vars are documented there.
 #
-# vars:
-#   uid:                    unique identifier
-#   entity_id:              HA number entity, e.g. "number.thermostat_hc1_party"
-#   row:                    grid row
-#   column:                 grid column
-#   row_span:               (default: 1)
-#   column_span:            (default: 2)
-#   page_id:                parent page                             (default: main_page)
-#   text:                   label shown top left                    (default: "")
-#   icon:                   icon glyph shown top right              (default: "")
-#
-#   -- value --
-#   min_value:              lowest value                            (default: 0)
-#   max_value:              highest value                           (default: 100)
-#   step:                   change per tap                          (default: 1)
-#   precision:              decimals                                (default: 0)
-#   unit:                   unit after the value, e.g. "h"          (default: "")
-#
-#   -- look --
-#   label_font:             (default: text_font)     label_alignment: (default: top_left)
-#   sensor_font:            (default: text_font)     value_alignment: (default: center)
-#   button_font:            font of "−" / "+"         (default: montserrat_28)
-#   button_size:            width/height of the buttons in px       (default: 56)
-#   button_color:           button background                       (default: 0x000000)
-#   button_opa:             button background opacity               (default: 35%)
-#   label_x, label_y:       (default: 0, 0)          value_x, value_y: (default: 0, 0)
-#   icon_x, icon_y:         (default: 0, 0)
-#
-#   -- background: plain colour or gradient; a background image, if any, is drawn on top --
-#   bg_color:               main colour                             (default: $button_off_color)
-#   bg_opa:                 0%-100% or TRANSP/COVER                 (default: COVER)
-#   bg_grad_dir:            NONE | VER | HOR                        (default: NONE = plain colour)
-#   bg_grad_color:          second gradient colour                  (default: bg_color)
-#   bg_main_stop:           0..255 where bg_color starts to fade    (default: 0)
-#   bg_grad_stop:           0..255 where bg_grad_color is reached   (default: 255)
-#
-#   image_url:              image URL (optional; if not set, no image is loaded)
-#   image_format:           image format                            (default: AUTO)
-#   image_width:            image width in px                       (default: 256)
-#   image_height:           image height in px                      (default: 150)
-#   image_update_interval:  re-download interval, e.g. "30min"      (default: never)
-#   image_alignment:        image alignment inside the tile         (default: center)
-#   image_x, image_y:       image offset                            (default: 0, 0)
-#   image_opa:              image opacity. 0%-100% or TRANSP/COVER  (default: COVER)
-#
-# requires:
-#   $icon_font, $label_on_color, $label_off_color, $button_off_color, text_font
-#   (theme), network connection, HA API connection.
-#   "Allow the device to perform Home Assistant actions" must be enabled in
-#   the HA ESPHome integration options, otherwise the buttons do nothing.
-#
-# notes:
-#   - A tap updates the shown value immediately (so several quick taps add
-#     up) and sends number.set_value; the next state from HA overwrites it.
-#   - The value is clamped to min_value..max_value; "--" until the first
-#     state arrives or while the entity is unavailable.
-#   - Image download is attempted every 16 s until it succeeds; the image
-#     stays hidden until then. RAM: width x height x 3 bytes.
-#
-# example (heating party mode in hours):
-#   heating_party: !include
-#     file: draft/ui/sensor/remote_number_stepper_remoteimage.yaml
-#     vars:
-#       uid: heating_party
-#       entity_id: "number.thermostat_hc1_party"
-#       text: "Party"
-#       max_value: 48
-#       unit: "h"
-#       row: 1
-#       column: 6
-
+#  script contract:
+#    ${uid}_set_value(x: float)  ← from the data source: new actual value
+#    ${uid}_send                 ← from the including file: send ${uid}_value to the entity
+#    ${uid}_step(delta: float)   − / + buttons: change, clamp, show, send
+#    ${uid}_show_value           value → label
+# =====================================================================
 
 globals:
 - id: ${uid}_value                # last known / optimistic value, NAN = unknown
@@ -120,6 +55,15 @@ interval:
 
 
 script:
+  # Abstract input: the data source (remote/local) delivers the value here
+  - id: ${uid}_set_value
+    mode: queued
+    parameters:
+      x: float
+    then:
+      - lambda: id(${uid}_value) = x;
+      - script.execute: ${uid}_show_value
+
   # Shows the value (or "--") in the value label
   - id: ${uid}_show_value
     mode: queued
@@ -152,14 +96,7 @@ script:
                 if (v > ${max_value | default(100)}) v = ${max_value | default(100)};
                 id(${uid}_value) = v;
             - script.execute: ${uid}_show_value
-            - homeassistant.action:
-                action: number.set_value
-                data:
-                  entity_id: ${entity_id}
-                  value: !lambda |-
-                    char buf[32];
-                    snprintf(buf, sizeof(buf), "%.*f", ${precision | default(0)}, id(${uid}_value));
-                    return std::string(buf);
+            - script.execute: ${uid}_send
 
 
 lvgl:
@@ -263,15 +200,3 @@ lvgl:
                   - script.execute:
                       id: ${uid}_step
                       delta: !lambda return ${step | default(1)};
-
-
-# ── Subscribe to the HA number state ─────────────────────────────────────────
-sensor:
-  - platform: homeassistant
-    id: ${uid}_state
-    entity_id: ${entity_id}
-    internal: true
-    on_value:
-      then:
-        - lambda: id(${uid}_value) = x;
-        - script.execute: ${uid}_show_value

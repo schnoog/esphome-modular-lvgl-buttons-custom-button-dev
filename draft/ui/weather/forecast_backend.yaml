@@ -6,7 +6,7 @@
 #  weather.get_forecasts. Home Assistant reduces the answer to compact
 #  JSON (response_template), so no template sensor is needed in HA.
 #
-#  Views that show the data hook into ${uid}_updated:
+#  views that show the data hook into ${uid}_updated:
 #    forecast_tile.yaml  – tile with the next days (tap → weather page)
 #    forecast_page.yaml  – page with the hourly forecast per day
 #  Both are optional and use the same uid as this backend.
@@ -30,7 +30,7 @@
 #    "Allow the device to perform Home Assistant actions" in the HA ESPHome
 #    integration options (weather.get_forecasts is an action call).
 #
-#  Data for the views (all prefixed ${uid}_):
+#  data for the views (all prefixed ${uid}_):
 #    daily   std::vector<std::string>  "YYYY-MM-DD|weekday 0=Mon|condition|max|min|precip"
 #    hourly  std::vector<std::string>  "YYYY-MM-DD|hour|condition|temp|precip|wind"
 #    unit_temp / unit_precip / unit_wind   units of the weather entity

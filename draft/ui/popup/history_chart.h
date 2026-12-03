@@ -31,10 +31,33 @@ struct Range {
 // 0 = 6h (5 min), 1 = 1d (15 min), 2 = 7d (1 h)
 static const Range RANGES[3] = {{6 * 3600, 300, 72}, {86400, 900, 96}, {7 * 86400, 3600, 168}};
 
-inline lv_color_t col1() { return lv_color_hex(0xFFB547); }   // amber
-inline lv_color_t col2() { return lv_color_hex(0x4FC3F7); }   // sky blue
-inline lv_color_t col_grid() { return lv_color_hex(0x34405E); }
-inline lv_color_t col_axis() { return lv_color_hex(0x9AA4BC); }
+// LVGL 9 has no lv_obj_set_hidden/_clickable/_scrollable (only add/remove_flag).
+inline void set_flag(lv_obj_t *o, lv_obj_flag_t f, bool on) {
+  if (on) lv_obj_add_flag(o, f); else lv_obj_remove_flag(o, f);
+}
+inline void set_hidden(lv_obj_t *o, bool v) { set_flag(o, LV_OBJ_FLAG_HIDDEN, v); }
+inline void set_clickable(lv_obj_t *o, bool v) { set_flag(o, LV_OBJ_FLAG_CLICKABLE, v); }
+inline void set_scrollable(lv_obj_t *o, bool v) { set_flag(o, LV_OBJ_FLAG_SCROLLABLE, v); }
+
+// Colours come from history_chart.yaml (vars hist_series1_color …) via set_colors();
+// the defaults below are only used if set_colors() is never called.
+struct Colors {
+  uint32_t s1 = 0xFFB547;    // amber
+  uint32_t s2 = 0x4FC3F7;    // sky blue
+  uint32_t grid = 0x34405E;
+  uint32_t axis = 0x9AA4BC;
+};
+inline Colors &colors() {
+  static Colors c;
+  return c;
+}
+inline void set_colors(uint32_t s1, uint32_t s2, uint32_t grid, uint32_t axis) {
+  colors() = Colors{s1, s2, grid, axis};
+}
+inline lv_color_t col1() { return lv_color_hex(colors().s1); }
+inline lv_color_t col2() { return lv_color_hex(colors().s2); }
+inline lv_color_t col_grid() { return lv_color_hex(colors().grid); }
+inline lv_color_t col_axis() { return lv_color_hex(colors().axis); }
 
 struct Ctx {
   lv_obj_t *chart = nullptr;
@@ -58,7 +81,7 @@ inline lv_obj_t *make_label(lv_obj_t *parent, const lv_font_t *font, lv_color_t 
   return l;
 }
 
-// Create chart + axis labels once inside `box` (fixed size w x h).
+// Create chart + axis labels once inside `box` (w x h = its current size in px).
 inline void build(lv_obj_t *box, int w, int h, const lv_font_t *font) {
   Ctx &c = ctx();
   if (c.chart != nullptr) return;
@@ -81,8 +104,8 @@ inline void build(lv_obj_t *box, int w, int h, const lv_font_t *font) {
   lv_obj_set_style_line_rounded(c.chart, true, LV_PART_ITEMS);
   lv_obj_set_style_width(c.chart, 0, LV_PART_INDICATOR);   // no point dots
   lv_obj_set_style_height(c.chart, 0, LV_PART_INDICATOR);
-  lv_obj_set_clickable(c.chart, false);
-  lv_obj_set_scrollable(c.chart, false);
+  set_clickable(c.chart, false);
+  set_scrollable(c.chart, false);
 
   const int lh = lv_font_get_line_height(font);
   for (int k = 0; k < NY; k++) {
@@ -214,10 +237,10 @@ inline void legend(lv_obj_t *lbl, const std::string &name, const std::string &un
                    float last) {
   if (lbl == nullptr) return;
   if (name.empty()) {
-    lv_obj_set_hidden(lbl, true);
+    set_hidden(lbl, true);
     return;
   }
-  lv_obj_set_hidden(lbl, false);
+  set_hidden(lbl, false);
   char buf[160];
   if (has) {
     snprintf(buf, sizeof(buf), "%s   %.1f %s   (%.1f \xE2\x80\x93 %.1f)", name.c_str(), last, unit.c_str(), mn, mx);

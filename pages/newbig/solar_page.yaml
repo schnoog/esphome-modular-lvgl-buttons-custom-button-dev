@@ -31,7 +31,7 @@ packages:
       time_y: 14
 
   power_solar_currpower_btn: !include
-    file: ../../draft/ui/sensor/remote_remoteimage.yaml
+    file: ../../draft/ui/sensor/remote_onlineimage.yaml
     vars:
       uid: power_solar_currpower
       history: 1d          # Verlauf-Chart beim Antippen
@@ -57,7 +57,7 @@ packages:
       icon_alignment: bottom_mid
 
   power_solar_currpspower_btn: !include
-    file: ../../draft/ui/sensor/remote_remoteimage.yaml
+    file: ../../draft/ui/sensor/remote_onlineimage.yaml
     vars:
       uid: power_solar_currpspower
       history: 1d          # Verlauf-Chart beim Antippen
@@ -84,7 +84,7 @@ packages:
 
 
   power_hausabgabe_btn: !include
-    file: ../../draft/ui/sensor/remote_remoteimage.yaml
+    file: ../../draft/ui/sensor/remote_onlineimage.yaml
     vars:
       uid: power_hausabgabe
       history: 1d          # Verlauf-Chart beim Antippen
@@ -110,7 +110,7 @@ packages:
       icon_alignment: bottom_mid
 
   power_hausabgabelimit_btn: !include
-    file: ../../draft/ui/sensor/remote_remoteimage.yaml
+    file: ../../draft/ui/sensor/remote_onlineimage.yaml
     vars:
       uid: power_ehausabgabelimit
       entity_id: "number.solarbank_2_e1600_ac_system_lastvorgabe"
@@ -135,7 +135,7 @@ packages:
       icon_alignment: bottom_mid
 
   power_akkustand_btn: !include
-    file: ../../draft/ui/sensor/remote_remoteimage.yaml
+    file: ../../draft/ui/sensor/remote_onlineimage.yaml
     vars:
       uid: power_akkustand
       history: 1d          # Verlauf-Chart beim Antippen
@@ -163,7 +163,7 @@ packages:
 
   # Akku: > 0 W = Laden (grün), sonst Entladen (kupfer)
   power_akkunet_btn: !include
-    file: ../../draft/ui/sensor/remote_numeric_imageswitch_remoteimages.yaml
+    file: ../../draft/ui/image_switch/remote_onlineimage.yaml
     vars:
       uid: power_akkunet
       history: 1d          # Verlauf-Chart beim Antippen
@@ -177,14 +177,15 @@ packages:
       sensor_font: "nunito_36"
       value_alignment: bottom_right
       page_id: "solar_page"
-      threshold: 0
+      mode: numeric
+      state_1: "0"          # Schwelle: Wert > 0 → Look 1
       bg_grad_dir: VER
-      bg_color_low: $grad_entladen_top
-      bg_grad_color_low: $grad_entladen_bottom
-      bg_color_high: $grad_laden_top
-      bg_grad_color_high: $grad_laden_bottom
+      bg_color: $grad_entladen_top
+      bg_grad_color: $grad_entladen_bottom
+      state_1_bg_color: $grad_laden_top
+      state_1_bg_grad_color: $grad_laden_bottom
       image_url: "${img_base}/akku_entladeleistung.png"
-      image_url_high: "${img_base}/akku_ladeleistung.png"
+      state_1_image_url: "${img_base}/akku_ladeleistung.png"
       image_format: PNG
       image_width: 256
       image_height: 150
@@ -196,7 +197,7 @@ packages:
 
   # Zähler: > 0 W = Netzbezug (kupfer), sonst Einspeisung (grün)
   power_einspeisung_btn: !include
-    file: ../../draft/ui/sensor/remote_numeric_imageswitch_remoteimages.yaml
+    file: ../../draft/ui/image_switch/remote_onlineimage.yaml
     vars:
       uid: power_einspeisung
       history: 6h          # Verlauf-Chart beim Antippen
@@ -210,14 +211,15 @@ packages:
       sensor_font: "nunito_36"
       value_alignment: bottom_right
       page_id: "solar_page"
-      threshold: 0
+      mode: numeric
+      state_1: "0"          # Schwelle: Wert > 0 → Look 1
       bg_grad_dir: VER
-      bg_color_low: $grad_laden_top
-      bg_grad_color_low: $grad_laden_bottom
-      bg_color_high: $grad_entladen_top
-      bg_grad_color_high: $grad_entladen_bottom
+      bg_color: $grad_laden_top
+      bg_grad_color: $grad_laden_bottom
+      state_1_bg_color: $grad_entladen_top
+      state_1_bg_grad_color: $grad_entladen_bottom
       image_url: "${img_base}/netzeinspeisung.png"
-      image_url_high: "${img_base}/netzbezug_aktuell.png"
+      state_1_image_url: "${img_base}/netzbezug_aktuell.png"
       image_format: PNG
       image_width: 256
       image_height: 150
@@ -226,7 +228,7 @@ packages:
 
 
   power_aktverbrauch_btn: !include
-    file: ../../draft/ui/sensor/remote_remoteimage.yaml
+    file: ../../draft/ui/sensor/remote_onlineimage.yaml
     vars:
       uid: power_aktverbrauch
       history: 6h          # Verlauf-Chart beim Antippen
@@ -253,7 +255,7 @@ packages:
 
 
   now_playing_solar: !include
-    file: ../../draft/ui/sensor/sendspin.yaml
+    file: ../../draft/ui/sendspin/now_playing.yaml
     vars:
       uid: np_solar
       row: 0

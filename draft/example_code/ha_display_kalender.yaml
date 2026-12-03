@@ -1,18 +1,19 @@
 # =====================================================================
-#  Home Assistant – Paket für den Display-Kalender
-#  Ablage z.B. als /config/packages/display_kalender.yaml
+#  Home Assistant – package for the display calendar
+#  Store e.g. as /config/packages/display_kalender.yaml
 #
-#  Erzeugt: sensor.display_kalender
-#    state   = Anzahl Termin-Einträge im angezeigten Monat
+#  Creates: sensor.display_kalender
+#    state   = number of event entries in the displayed month
 #    grid    = "<offset>;<tage_im_monat>;<heute>;<yyyymm>"
-#              offset 0 = Montag, heute = 0 wenn nicht der aktuelle Monat
-#              (Monatsname/Sprache macht das Display selbst aus yyyymm)
+#              offset 0 = Monday, heute (today) = 0 if not the current month
+#              (month name/language is built by the display itself from yyyymm)
 #    days    = "3;7;15;22"
-#    events  = "03|09:30|Zahnarzt\n07|-|Müll Bio\n..."   ("-" = ganztägig)
+#    events  = "03|09:30|Zahnarzt\n07|-|Müll Bio\n..."   ("-" = all day)
 #
-#  input_number.display_kalender_offset = angezeigter Monat relativ zu
-#  heute (0 = aktueller Monat). Wird vom Display per +/- gesetzt.
+#  input_number.display_kalender_offset = displayed month relative to
+#  today (0 = current month). Set by the display via +/-.
 # =====================================================================
+
 input_number:
   display_kalender_offset:
     name: Display Kalender Monatsversatz
@@ -47,13 +48,9 @@ template:
       - action: calendar.get_events
         target:
           entity_id:
-            # >>> hier deine Kalender eintragen <<<
-            - calendar.braun_volker_gmail_com
-            - calendar.feiertage_baden_wurttemberg_calovo
+            # >>> add your calendars here <<<
             - calendar.feiertage_in_deutschland
             - calendar.geburtstage
-            - calendar.geburtstage_2
-            - calendar.nmoosdorf_googlemail_com
             # - calendar.muellabfuhr
         data:
           start_date_time: "{{ month_start }}"
@@ -77,9 +74,9 @@ template:
                   {% set l = (strptime(e.end, '%Y-%m-%d') - timedelta(days=1)).date() %}
                   {% set t = '-' %}
                 {% endif %}
-                {# Klammerzusatz abschneiden: "Reformationstag (regionaler Feiertag)"
-                   und "Reformationstag (schulfrei, ...)" werden so zu einem Eintrag.
-                   Wer die Zusätze behalten will: ".split(' (')[0]" entfernen. #}
+                {# cut off the bracketed suffix: "Reformationstag (regionaler Feiertag)"
+                   and "Reformationstag (schulfrei, ...)" thus become one entry.
+                   To keep the suffixes, remove ".split(' (')[0]". #}
                 {% set summ = (e.summary | default('Termin')).split(' (')[0]
                               .replace('|', '/').replace('\n', ' ').strip()[:40] %}
                 {% for i in range([(l - s).days, 0] | max + 1) %}

@@ -1,0 +1,27 @@
+# =====================================================================
+#  number / local (online image) – stepper for a number component on this
+#  device (e.g. template number).
+#
+#   entity_id:   ID of the number component
+#
+#  Please set min_value / max_value / step to match the component.
+#  All other vars as in remote_onlineimage.yaml.
+# =====================================================================
+
+packages:
+  core: !include _core_onlineimage.yaml
+
+script:
+  - id: ${uid}_send
+    then:
+      - number.set:
+          id: ${entity_id}
+          value: !lambda return id(${uid}_value);
+
+number:
+  - id: !extend ${entity_id}
+    on_value:
+      then:
+        - script.execute:
+            id: ${uid}_set_value
+            x: !lambda return x;

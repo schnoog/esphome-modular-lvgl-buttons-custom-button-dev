@@ -1,26 +1,33 @@
-# Camera tile (display only)
-# Shows the image of a shared camera source (draft/ui/camera/camera_source.yaml).
-# The tile has no download logic of its own: any number of tiles / widgets can show
-# the same source, the source refreshes while at least one of them is visible.
-# Short click opens click_page.
+# =====================================================================
+#  Camera tile (display only)
+#  Shows the image of a shared camera source (draft/ui/camera/camera_source.yaml).
+#  The tile has no download logic of its own: any number of tiles / widgets can show
+#  the same source, the source refreshes while at least one of them is visible.
+#  Short click opens click_page.
 #
-# vars:
-#   uid:             unique identifier
-#   source:          id of the camera source (uid of camera_source.yaml)
-#   row:             grid row
-#   column:          grid column
-#   text:            tile label (optional – hidden if omitted)
-#   row_span:        (default: 1)
-#   column_span:     (default: 1)
-#   page_id:         parent page (default: main_page)
-#   click_page:      destination page name (default: main_page)
+#  vars:
+#    uid:             unique identifier
+#    source:          id of the camera source (uid of camera_source.yaml)
+#    row:             grid row
+#    column:          grid column
+#    text:            tile label (optional – hidden if omitted)
+#    row_span:        (default: 1)
+#    column_span:     (default: 1)
+#    page_id:         parent page (default: main_page)
+#    click_page:      destination page name (default: main_page)
 #
-#   -- background: plain colour or gradient; a background image, if any, is drawn on top --
-#   bg_color:               main colour                             (default: 0x000000)
-#   bg_grad_dir:            NONE | VER | HOR                        (default: NONE = plain colour)
-#   bg_grad_color:          second gradient colour                  (default: bg_color)
-#   bg_main_stop:           0..255 where bg_color starts to fade    (default: 0)
-#   bg_grad_stop:           0..255 where bg_grad_color is reached   (default: 255)
+#    -- background: plain colour or gradient; a background image, if any, is drawn on top --
+#    bg_color:               main colour                             (default: 0x000000)
+#    bg_grad_dir:            NONE | VER | HOR                        (default: NONE = plain colour)
+#    bg_grad_color:          second gradient colour                  (default: bg_color)
+#    bg_main_stop:           0..255 where bg_color starts to fade    (default: 0)
+#    bg_grad_stop:           0..255 where bg_grad_color is reached   (default: 255)
+#
+#    -- label --
+#    label_color:            text colour of the label                (default: 0xFFFFFF)
+#    label_bg_color:         backing behind the label                (default: 0x000000)
+#    label_bg_opa:           opacity of the backing                  (default: 55%)
+# =====================================================================
 
 # Register the image widget with the camera source (refresh + visibility tracking)
 esphome:
@@ -71,16 +78,15 @@ lvgl:
                         align: bottom_left
                         x: 8
                         y: -8
-                        # Feste helle Schrift statt Theme-Farbe
-                        text_color: 0xFFFFFF
-                        # Dunkle, halbtransparente Hinterlegung
-                        bg_color: 0x000000
-                        bg_opa: 55%
+                        # light text on a dark, semi-transparent backing (readable on any camera image)
+                        text_color: ${label_color | default("0xFFFFFF")}
+                        bg_color: ${label_bg_color | default("0x000000")}
+                        bg_opa: ${label_bg_opa | default("55%")}
                         radius: 8
                         pad_left: 10
                         pad_right: 10
                         pad_top: 4
                         pad_bottom: 4
-                        # Lange Texte kürzen statt überlaufen
+                        # shorten long texts instead of overflowing
                         long_mode: dot
                         max_width: 90%

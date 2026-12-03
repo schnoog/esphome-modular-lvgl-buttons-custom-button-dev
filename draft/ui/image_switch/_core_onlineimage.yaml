@@ -1,88 +1,39 @@
-# Remote text button tile with state-dependent background AND state-dependent action.
-# Like sensor/remote_text_imageswitch_remoteimages.yaml (live text value of a Home
-# Assistant entity, up to 4 values with own background colour/gradient, image and
-# display text) – but tapping the tile runs a Home Assistant action that depends on
-# the value currently shown, e.g. "auto" → switch to "day", "day" → back to "auto".
+# =====================================================================
+#  image_switch – shared core (INTERNAL, do not include directly)
 #
-# vars:
-#   uid:                   unique identifier
-#   entity_id:             HA entity, e.g. "climate.living_room"
-#   attribute:             HA attribute to display instead of state (optional, e.g. hvac_action)
-#   row:                   grid row
-#   column:                grid column
-#   text:                  tile name shown on tile     (optional – label hidden if omitted)
-#   icon:                  icon glyph                  (optional – icon hidden if omitted)
-#   bg_opa:                background opacity. 0%-100% or TRANSP / COVER (optional, default: COVER)
-#   row_span:              (default: 1)
-#   column_span:           (default: 1)
-#   page_id:               parent page (default: main_page)
-#   label_font:            font for the tile name
-#   sensor_font:           font for the value (needs letter glyphs, not just digits!)
-#   show_value:            false = hide the value, e.g. when the images already show
-#                          the state (optional, default: true)
+#  Tile with background (colour/gradient + online image) and display text
+#  that switches between up to 5 "looks" depending on the current value:
+#  look 0 = default, looks 1…4 = state_1 … state_4.
 #
-#   icon_alignment:        LVGL align of the icon  (default: top_left)
-#   label_alignment:       LVGL align of the label (default: bottom_left)
-#   value_alignment:       LVGL align of the value (default: top_right)
+#  included by:
+#    image_switch/remote_onlineimage.yaml   value from HA, tap → history (optional)
+#    image_switch/local_onlineimage.yaml    value from a local ESPHome component
+#    button/remote_imageswitch_onlineimage.yaml   + HA action on tap
+#    button/local_imageswitch_onlineimage.yaml    + local script on tap
 #
-#   image_width:           images are scaled to fit inside this width  (default: 128)
-#   image_height:          images are scaled to fit inside this height (default: 128)
-#   image_format:          AUTO | PNG | JPEG | BMP | QOI   (default: AUTO)
-#   image_alignment:       LVGL align of the image (default: center)
-#   image_opa:             opacity of the image, e.g. 60% (default: COVER)
-#   image_update_interval: re-download interval, e.g. 15min (default: never = load once)
+#  expected from the including file:
+#    - a data source that writes the value as a string into the global
+#      ${uid}_current_value and then runs ${uid}_sync_state
+#      (_source_remote.yaml / _source_local.yaml)
+#    - a script ${uid}_tap (tapping the tile)
+#    - var tap_enabled: true if the tile should always be tappable
+#      (otherwise only when "history" is set)
 #
-#   ── Default look (any value not listed below, e.g. "unavailable") ──
-#   bg_color:              background colour             (default: $button_off_color)
-#   bg_grad_color:         2nd gradient colour           (default: same as bg_color)
-#   bg_grad_dir:           NONE | VER | HOR, all states  (default: NONE = solid colour)
-#   image_url:             background image (optional – also fallback for states without own image)
+#  The complete list of vars is in remote_onlineimage.yaml.
 #
-#   ── Per-value looks, N = 1 … 4 (all optional) ──
-#   state_N:               value to match, case-insensitive. QUOTE IT: "off", "on" (YAML booleans!)
-#   state_N_label:         text shown instead of the raw value, e.g. "Aus" (default: raw value)
-#   state_N_bg_color:      background colour  (default: default look)
-#   state_N_bg_grad_color: 2nd gradient colour (default: state_N_bg_color, else default look)
-#   state_N_image_url:     background image   (default: image_url)
+#  script contract:
+#    | Script                    | Responsibility                              |
+#    |---------------------------|---------------------------------------------|
+#    | ${uid}_sync_state         | value → matching look, text, background     |
+#    | ${uid}_sync_background    | set colour/gradient of the active look      |
+#    | ${uid}_sync_image         | image of the active look (fallback: default)|
+#    | ${uid}_download_next      | load the next pending image (one at a time) |
+#    | ${uid}_tap                | ← to be provided by the including file      |
 #
-#   ── Tap actions (all optional; no action = tap does nothing in that state) ──
-#   state_N_action:        HA action for value N, e.g. "select.select_option",
-#                          "switch.turn_off", "script.turn_on", "climate.set_hvac_mode"
-#   state_N_action_data:   extra data as a mapping, e.g. {option: "day"}  (default: none)
-#   state_N_action_entity: entity_id sent with the action  (default: entity_id;
-#                          "" = send no entity_id, e.g. for "script.my_script")
-#   default_action, default_action_data, default_action_entity:
-#                          same for any other value (unmatched, "unavailable", …)
-#
-# Notes:
-#   - "Allow the device to perform Home Assistant actions" must be enabled in the
-#     HA ESPHome integration options, otherwise taps do nothing.
-#   - The action is chosen by the value shown at the moment of the tap; the tile
-#     only changes its look once HA reports the new state.
-#   - Icon/label are always created but hidden when not passed (ESPHome packages
-#     cannot omit widgets conditionally).
-#   - All 5 online_images are always declared (they require a URL). Without a URL
-#     they get a dummy URL and are never downloaded (no RAM used).
-#   - Images are downloaded one after another to avoid parallel HTTP requests.
-#   - Requires http_request (declared below; settings in your main config win).
-
-#
-# Example (heating mode: tap toggles auto ↔ day):
-#   heating_mode_btn: !include
-#     file: draft/ui/button/remote_text_imageswitch_action_remoteimages.yaml
-#     vars:
-#       uid: heating_mode_btn
-#       entity_id: "select.thermostat_hc1_mode"
-#       row: 0
-#       column: 0
-#       state_1: "auto"
-#       state_1_label: "Auto"
-#       state_1_action: select.select_option
-#       state_1_action_data: {option: "day"}
-#       state_2: "day"
-#       state_2_label: "Manuell"
-#       state_2_action: select.select_option
-#       state_2_action_data: {option: "auto"}
+#  globals:
+#    ${uid}_current_value  std::string  current raw value
+#    ${uid}_state_idx      uint8_t      active look (0 = default, 1…4)
+# =====================================================================
 
 globals:
 - id: ${uid}_current_value
@@ -240,7 +191,8 @@ lvgl:
             bg_color: ${bg_color | default(button_off_color)}
             bg_grad_color: ${bg_grad_color | default(bg_color | default(button_off_color))}
             bg_grad_dir: ${bg_grad_dir | default("NONE")}
-            clickable: true
+            # tappable when the wrapper wants a tap action (button) or a history chart is set
+            clickable: "${ 'true' if (tap_enabled | default(false)) or (history | default('')) != '' else 'false' }"
             clip_corner: true            # clip image to the rounded tile corners
             on_short_click:
               - script.execute: ${uid}_tap
@@ -284,17 +236,6 @@ lvgl:
                 y: ${value_y | default(0)}
                 x: ${value_x | default(0)}
 
-# ── Subscribe to the HA entity state ─────────────────────────────────────────
-text_sensor:
-- platform: homeassistant
-  id: ${uid}_ha_value
-  entity_id: ${entity_id}
-  attribute: ${attribute | default("")}
-  internal: true
-  on_value:
-  - lambda: id(${uid}_current_value) = x;
-  - script.execute: ${uid}_sync_state
-
 script:
 # ── Value changed: find matching look, update text, switch background ──────
 - id: ${uid}_sync_state
@@ -304,10 +245,25 @@ script:
       const char *values[4] = {"${state_1 | default('')}", "${state_2 | default('')}",
                                "${state_3 | default('')}", "${state_4 | default('')}"};
       uint8_t idx = 0;
-      for (uint8_t i = 0; i < 4; i++) {
-        if (values[i][0] != '\0' && str_equals_case_insensitive(v, values[i])) {
-          idx = i + 1;
-          break;
+      if (${ 'true' if (mode | default('text')) == 'numeric' else 'false' }) {
+        // numeric: look N applies when value > state_N; the highest matching threshold wins
+        auto val = parse_number<float>(v);
+        float best = NAN;
+        if (val.has_value()) {
+          for (uint8_t i = 0; i < 4; i++) {
+            if (values[i][0] == '\0') continue;
+            auto thr = parse_number<float>(std::string(values[i]));
+            if (!thr.has_value() || !(*val > *thr)) continue;
+            if (std::isnan(best) || *thr > best) { best = *thr; idx = i + 1; }
+          }
+        }
+      } else {
+        // text: first state_N equal to the value (case-insensitive)
+        for (uint8_t i = 0; i < 4; i++) {
+          if (values[i][0] != '\0' && str_equals_case_insensitive(v, values[i])) {
+            idx = i + 1;
+            break;
+          }
         }
       }
       id(${uid}_new_idx) = idx;
@@ -318,7 +274,16 @@ script:
                                  "${state_3_label | default('')}", "${state_4_label | default('')}"};
         uint8_t idx = id(${uid}_new_idx);
         if (idx > 0 && labels[idx][0] != '\0') return std::string(labels[idx]);
-        return id(${uid}_current_value);
+        if (!${ 'true' if (mode | default('text')) == 'numeric' else 'false' }) return id(${uid}_current_value);
+        // numeric: format with precision + unit, "--" while unavailable
+        auto val = parse_number<float>(id(${uid}_current_value));
+        if (!val.has_value() || std::isnan(*val)) return std::string("--");
+        char buf[32];
+        snprintf(buf, sizeof(buf), "%.*f", ${precision | default(1)}, *val);
+        std::string s(buf);
+        std::string unit = "${unit | default('')}";
+        if (!unit.empty()) s += " " + unit;
+        return s;
   # only touch the background when the look actually changes
   - if:
       condition:
@@ -477,42 +442,3 @@ script:
           id(${uid}_img_busy) = true;
           id(${uid}_img_state_4) = 1;
       - component.update: ${uid}_bg_image_4
-
-# ── Tap: run the action that belongs to the value currently shown ───────────
-- id: ${uid}_tap
-  then:
-  - if:
-      condition:
-        lambda: return id(${uid}_state_idx) == 0 && ${ 'true' if (default_action | default('')) != '' else 'false' };
-      then:
-      - homeassistant.action:
-          action: ${default_action | default('none.none')}
-          data: "${ dict(default_action_data | default({}), **({'entity_id': (default_action_entity | default(entity_id))} if (default_action_entity | default(entity_id)) != '' else {})) }"
-  - if:
-      condition:
-        lambda: return id(${uid}_state_idx) == 1 && ${ 'true' if (state_1_action | default('')) != '' else 'false' };
-      then:
-      - homeassistant.action:
-          action: ${state_1_action | default('none.none')}
-          data: "${ dict(state_1_action_data | default({}), **({'entity_id': (state_1_action_entity | default(entity_id))} if (state_1_action_entity | default(entity_id)) != '' else {})) }"
-  - if:
-      condition:
-        lambda: return id(${uid}_state_idx) == 2 && ${ 'true' if (state_2_action | default('')) != '' else 'false' };
-      then:
-      - homeassistant.action:
-          action: ${state_2_action | default('none.none')}
-          data: "${ dict(state_2_action_data | default({}), **({'entity_id': (state_2_action_entity | default(entity_id))} if (state_2_action_entity | default(entity_id)) != '' else {})) }"
-  - if:
-      condition:
-        lambda: return id(${uid}_state_idx) == 3 && ${ 'true' if (state_3_action | default('')) != '' else 'false' };
-      then:
-      - homeassistant.action:
-          action: ${state_3_action | default('none.none')}
-          data: "${ dict(state_3_action_data | default({}), **({'entity_id': (state_3_action_entity | default(entity_id))} if (state_3_action_entity | default(entity_id)) != '' else {})) }"
-  - if:
-      condition:
-        lambda: return id(${uid}_state_idx) == 4 && ${ 'true' if (state_4_action | default('')) != '' else 'false' };
-      then:
-      - homeassistant.action:
-          action: ${state_4_action | default('none.none')}
-          data: "${ dict(state_4_action_data | default({}), **({'entity_id': (state_4_action_entity | default(entity_id))} if (state_4_action_entity | default(entity_id)) != '' else {})) }"

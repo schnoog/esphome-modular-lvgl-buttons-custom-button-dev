@@ -1,69 +1,11 @@
-# Remote area tile (double) — shows two HA sensor values for an area,
-# e.g. temperature + humidity, with an optional remote background image.
-# Optional: tap opens a history chart (see `history` var).
-# Background image is downloaded from a URL (online_image) once the network
-# is up; icons, label and values are drawn on top of it.
+# =====================================================================
+#  sensor_area (double_onlineimage) – shared core (INTERNAL, do not include directly)
+#  Included by remote_double_onlineimage.yaml and local_double_onlineimage.yaml; all vars are documented there.
 #
-# vars:
-#   uid:                    unique identifier
-#   row:                    grid row
-#   column:                 grid column
-#   text:                   area name shown at the top (clipped, 80% width) (optional – hidden if omitted)
-#   icon:                   icon glyph shown top left (optional – hidden if omitted)
-#   row_span:               (default: 1)
-#   column_span:            (default: 1)
-#   page_id:                parent page                             (default: main_page)
-#   history:               chart period on tap: 6h | 1d | 7d (optional – no tap action if omitted;
-#                          needs draft/ui/popup/history_chart.yaml included once)
-#   bg_opa:                 background opacity. 0%-100% or TRANSP/COVER (default: COVER)
-#
-#   sensor_entity1:         first HA sensor entity, e.g. "sensor.living_room_temperature"
-#   sensor_entity2:         second HA sensor entity
-#   sensor_unit1:           unit appended to value 1                (default: "°C")
-#   sensor_unit2:           unit appended to value 2                (default: "°C")
-#   sensor_1_icon:          icon glyph in front of value 1 (optional – hidden if omitted)
-#   sensor_2_icon:          icon glyph in front of value 2 (optional – hidden if omitted)
-#   sensor_font:            font for both values                    (default: text_font)
-#   label_font:             font for the area name                  (default: text_font)
-#
-#   image_url:              image URL (optional; if not set, no image is loaded)
-#   image_format:           image format                            (default: AUTO)
-#   image_width:            image width in px                       (default: 128)
-#   image_height:           image height in px                      (default: 128)
-#   image_update_interval:  re-download interval, e.g. "30min"      (default: never)
-#   image_alignment:        image alignment inside the tile         (default: center)
-#   image_x, image_y:       image offset                            (default: 0, 0)
-#   image_opa:              image opacity. 0%-100% or TRANSP/COVER  (default: COVER)
-#
-#   -- background: plain colour or gradient; a background image, if any, is drawn on top --
-#   bg_color:               main colour                             (default: $button_off_color)
-#   bg_grad_dir:            NONE | VER | HOR                        (default: NONE = plain colour)
-#   bg_grad_color:          second gradient colour                  (default: bg_color)
-#   bg_main_stop:           0..255 where bg_color starts to fade    (default: 0)
-#   bg_grad_stop:           0..255 where bg_grad_color is reached   (default: 255)
-#
-#   icon_alignment:         (default: top_left)      icon_x, icon_y:         (default: 0, -10)
-#   label_alignment:        (default: top_mid)       label_x, label_y:       (default: 15, -10)
-#   icon_t1_alignment:      (default: left_mid)      icon_t1_x, icon_t1_y:   (default: 0, 0)
-#   value_alignment:        (default: left_mid)      value_x, value_y:       (default: 0, 0)
-#   icon_t2_alignment:      (default: bottom_left)   icon_t2_x, icon_t2_y:   (default: 0, 0)
-#   value_sensor2_alignment:    (default: bottom_left)   value_sensor2_x, value_sensor2_y: (default: 0, 0)
-#
-# requires:
-#   $icon_font, $icon_off_color, $label_off_color, $label_on_color, text_font (theme),
-#   network connection, HA API connection
-#
-# notes:
-#   - Values are shown with 1 decimal; "69.9 °C" is a placeholder until the
-#     first value arrives.
-#   - Icon and value share the same default alignment: set value_x /
-#     value_sensor2_x to an offset, otherwise they overlap.
-#   - For a percent unit use "%%" (e.g. sensor_unit2: "%%"), since the unit
-#     is part of a printf format string.
-#   - Download is attempted every 14 s until it succeeds; on error it retries.
-#   - The image stays hidden until the first successful download.
-#   - RAM: width x height x 3 bytes (RGB565 + alpha), 128x128 ≈ 48 kB.
-
+#  script contract (to be called by the data source):
+#    ${uid}_set_1(x: float)   value 1 (sensor_entity1)
+#    ${uid}_set_2(x: float)   value 2 (sensor_entity2)
+# =====================================================================
 
 globals:
 - id: ${uid}_img_state          # 0 = pending, 1 = downloading, 2 = loaded
@@ -136,8 +78,8 @@ lvgl:
             - script.execute:
                 id: hist_open
                 title: "${text | default('')}"
-                e1: "${sensor_entity1}"
-                e2: "${sensor_entity2}"
+                e1: "${history_entity1 | default(sensor_entity1)}"
+                e2: "${history_entity2 | default(sensor_entity2)}"
                 range: "${history | default('6h')}"
             widgets:
             - image:
@@ -208,29 +150,27 @@ lvgl:
                 text: "69.9 °C"
                 x: ${value_sensor2_x | default(0)}
                 y: ${value_sensor2_y | default(0)}                #y: +25
-                
 
-# ── Subscribe to the HA sensor state ─────────────────────────────────────────
+# ── Abstract inputs: the data source delivers the values here ──
+script:
+- id: ${uid}_set_1
+  mode: queued
+  parameters:
+    x: float
+  then:
+    - lvgl.label.update:
+        id: value_${uid}
+        text:
+          format: "%.1f ${sensor_unit1 | default('°C')}"
+          args: [ 'x' ]
 
-sensor:
-  - platform: homeassistant
-    id: ${uid}_sensorvalue_1
-    entity_id: ${sensor_entity1}
-    on_value:
-      then:
-        - lvgl.label.update:
-            id: value_${uid}
-            text:
-              format: "%.1f ${sensor_unit1 | default('°C')}"
-              args: [ 'x' ]
-
-  - platform: homeassistant
-    id: ${uid}_sensorvalue_2
-    entity_id: ${sensor_entity2}
-    on_value:
-      then:
-        - lvgl.label.update:
-            id: value_sensor2_${uid}
-            text:
-              format: "%.1f ${sensor_unit2 | default('°C')}"
-              args: [ 'x' ]
+- id: ${uid}_set_2
+  mode: queued
+  parameters:
+    x: float
+  then:
+    - lvgl.label.update:
+        id: value_sensor2_${uid}
+        text:
+          format: "%.1f ${sensor_unit2 | default('°C')}"
+          args: [ 'x' ]

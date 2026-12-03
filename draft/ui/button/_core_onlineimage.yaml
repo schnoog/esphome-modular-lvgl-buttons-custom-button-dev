@@ -1,46 +1,11 @@
-# Remote image button tile — calls homeassistant.turn_on for an HA entity on tap.
-# Stateless: no state feedback from HA, no detail page.
-# Optional background image is downloaded from a URL (online_image) once the
-# network is up; icon and label are drawn on top of it.
+# =====================================================================
+#  button (online image) – shared core (INTERNAL, do not include directly)
+#  Included by remote_onlineimage.yaml and local_onlineimage.yaml;
+#  all vars are documented there.
 #
-# vars:
-#   uid:                    unique identifier
-#   entity_id:              HA entity to turn on, e.g. "script.good_night",
-#                           "scene.movie", "light.kitchen"
-#   row:                    grid row
-#   column:                 grid column
-#   text:                   label shown bottom left (wraps, full tile width) (optional – hidden if omitted)
-#   icon:                   icon glyph shown top left (optional – hidden if omitted)
-#   row_span:               (default: 1)
-#   column_span:            (default: 1)
-#   page_id:                parent page                             (default: main_page)
-#   image_url:              image URL (optional; if not set, no image is loaded)
-#   image_format:           image format                            (default: AUTO)
-#   image_width:            image width in px                       (default: 128)
-#   image_height:           image height in px                      (default: 128)
-#   image_update_interval:  re-download interval, e.g. "30min"      (default: never)
-#   image_alignment:        image alignment inside the tile         (default: center)
-#   image_x:                image x offset                          (default: 0)
-#   image_y:                image y offset                          (default: 0)
-#   image_opa:              image opacity. 0%-100% or TRANSP/COVER  (default: COVER)
-#
-#   -- background: plain colour or gradient; a background image, if any, is drawn on top --
-#   bg_color:               main colour                             (default: $button_off_color)
-#   bg_grad_dir:            NONE | VER | HOR                        (default: NONE = plain colour)
-#   bg_grad_color:          second gradient colour                  (default: bg_color)
-#   bg_main_stop:           0..255 where bg_color starts to fade    (default: 0)
-#   bg_grad_stop:           0..255 where bg_grad_color is reached   (default: 255)
-#
-# requires:
-#   $icon_font (theme), network connection, HA API connection
-#   "Allow the device to perform Home Assistant actions" must be enabled
-#   in the HA ESPHome integration options, otherwise the tap does nothing.
-#
-# notes:
-#   - Download is attempted every 12 s until it succeeds; on error it retries.
-#   - The image stays hidden until the first successful download.
-#   - RAM: width x height x 3 bytes (RGB565 + alpha), 128x128 ≈ 48 kB.
-
+#  script contract:
+#    ${uid}_press   ← from the including file: what happens on tap
+# =====================================================================
 
 globals:
 - id: ${uid}_current_value
@@ -134,7 +99,4 @@ lvgl:
                 text: "${text | default('')}"
             on_short_click:
               then:
-              - homeassistant.action:
-                  action: homeassistant.turn_on
-                  data:
-                    entity_id: ${entity_id}
+              - script.execute: ${uid}_press

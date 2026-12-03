@@ -68,7 +68,7 @@ packages:
 
 
   now_playing_light: !include
-    file: ../../draft/ui/sensor/sendspin_bg.yaml
+    file: ../../draft/ui/sendspin/now_playing_bg.yaml
     vars:
       uid: np_lights
       row: 0

@@ -1,0 +1,518 @@
+# =====================================================================
+#  Calendar – month grid + event list, can be instantiated several times
+#
+#  A single include provides everything: HA text sensors, globals, scripts
+#  and the LVGL widget, which is added to page ${page_id} via !extend.
+#  All IDs carry the prefix ${uid}_ – several calendars on one display
+#  (e.g. family + waste collection) do not interfere.
+#
+#  packages:
+#    cal_family: !include
+#      file: draft/ui/calendar/calendar.yaml
+#      vars:
+#        uid: cal_family
+#        page_id: cal_page
+#        cal_sensor: sensor.display_kalender
+#        offset_entity: input_number.display_kalender_offset
+#
+#  required vars:
+#    uid               unique prefix for all IDs
+#    cal_sensor        HA sensor with the attributes grid / days / events
+#                      (template: draft/example_code/ha_display_kalender.yaml)
+#
+#  optional vars:         (default)
+#    page_id           page the widget appears on               main_page
+#    offset_entity     input_number for month back/forward      input_number.display_kalender_offset
+#    home_page         target of the home button                main_page
+#    width, height     size of the widget                       100%, 100%
+#    align             LVGL alignment on the page               CENTER
+#                      → two calendars side by side: width 50% and
+#                        align LEFT_MID / RIGHT_MID
+#                      (grid cells are not possible: ESPHome rejects
+#                       grid_cell_* if the page has no grid layout)
+#
+#    -- language (default: English) --
+#    month_names       list of 12 month names
+#    weekday_names     list of 7 weekdays, starting Monday
+#    title_format      header above the grid                    "{month} {year}"
+#    day_format        header of the event list                 "{month} {day}"
+#    today_format      ... if the day is today                  "Today, {month} {day}"
+#    text_events       header while no day is selected          "Events"
+#    text_all_day      instead of a time for all-day events     "all day"
+#    text_no_events                                             "No events"
+#    title_placeholder until the first data arrives from HA     "Calendar"
+#    events_placeholder                                         "Events"
+#    home_label        text next to the home symbol             "Home"
+#
+#    -- fonts --
+#    The Montserrat built-ins have no umlauts. For "März" & co. pass your
+#    own font with glyphsets (e.g. GF_Latin_Core).
+#    title_font        month name                               montserrat_28
+#    nav_font          < > buttons (symbol glyphs!)             montserrat_24
+#    cell_font         days in the grid                         montserrat_24
+#    header_font       header of the event list                 montserrat_24
+#    event_font        event list                               montserrat_20
+#    home_font         home button (symbol glyph!)              montserrat_20
+#    weekday_font      weekday header row                       montserrat_14
+#
+#    -- colours (0xRRGGBB) --
+#    container_color   calendar background                      0x1C1C1E
+#    container_opa     background opacity                       COVER
+#    panel_color       event list, day cells, buttons           0x2C2C2E
+#    home_btn_color    home button                              0x3A3A3C
+#    pressed_color     pressed state                            0x48484A
+#    title_color       month name, button symbols               0xFFFFFF
+#    cell_text_color   days, event texts                        0xE5E5EA
+#    weekday_color     weekday header row                       0x8E8E93
+#    event_day_color   cell of a day with events                0x0A84FF
+#    accent_color      today + header of the event list         0xFFB300
+#
+#  Requirement for the month buttons: in HA under
+#  Settings > Devices > ESPHome > (device) > Configure, enable
+#  "Allow the device to perform Home Assistant actions".
+# =====================================================================
+
+defaults:
+  page_id: main_page
+  offset_entity: input_number.display_kalender_offset
+  home_page: main_page
+  width: 100%
+  height: 100%
+  align: CENTER
+  month_names: ["January", "February", "March", "April", "May", "June",
+                "July", "August", "September", "October", "November", "December"]
+  weekday_names: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
+  title_format: "{month} {year}"
+  day_format: "{month} {day}"
+  today_format: "Today, {month} {day}"
+  text_events: "Events"
+  text_all_day: "all day"
+  text_no_events: "No events"
+  title_placeholder: "Calendar"
+  events_placeholder: "Events"
+  home_label: "Home"
+  title_font: montserrat_28
+  nav_font: montserrat_24
+  cell_font: montserrat_24
+  header_font: montserrat_24
+  event_font: montserrat_20
+  home_font: montserrat_20
+  weekday_font: montserrat_14
+  container_color: "0x1C1C1E"
+  container_opa: COVER
+  panel_color: "0x2C2C2E"
+  home_btn_color: "0x3A3A3C"
+  pressed_color: "0x48484A"
+  title_color: "0xFFFFFF"
+  cell_text_color: "0xE5E5EA"
+  weekday_color: "0x8E8E93"
+  event_day_color: "0x0A84FF"
+  accent_color: "0xFFB300"
+
+globals:
+  - id: ${uid}_offset          # column of the 1st (0 = Monday)
+    type: int
+    initial_value: "0"
+  - id: ${uid}_dim             # days in the month
+    type: int
+    initial_value: "0"
+  - id: ${uid}_today
+    type: int
+    initial_value: "0"
+  - id: ${uid}_sel_day         # currently selected day (event list on the right)
+    type: int
+    initial_value: "0"
+  - id: ${uid}_month_key       # yyyymm of the displayed month
+    type: int
+    initial_value: "0"
+  - id: ${uid}_month_name      # name of the displayed month (from month_names)
+    type: std::string
+    initial_value: '""'
+
+text_sensor:
+  - platform: homeassistant
+    id: ${uid}_grid
+    entity_id: ${cal_sensor}
+    attribute: grid
+    internal: true
+    on_value:
+      - script.execute: ${uid}_render
+
+  - platform: homeassistant
+    id: ${uid}_days
+    entity_id: ${cal_sensor}
+    attribute: days
+    internal: true
+    on_value:
+      - script.execute: ${uid}_render
+
+  - platform: homeassistant
+    id: ${uid}_events
+    entity_id: ${cal_sensor}
+    attribute: events
+    internal: true
+    on_value:
+      - script.execute: ${uid}_show_day
+
+script:
+  # -------------------------------------------------------------------
+  #  Rebuilds the button map of the matrix (4–6 week rows)
+  # -------------------------------------------------------------------
+  - id: ${uid}_render
+    mode: queued
+    then:
+      - lambda: |-
+          // Storage must be static: LVGL does NOT copy the map.
+          // (static inside a lambda is per instance – every uid generates its own lambda)
+          static char labels[42][24];   // large enough for any int (otherwise -Wformat-truncation)
+          static const char *btn_map[42 + 5 + 1];
+
+          int offset = -1, dim = 0, today = 0, key = 0;
+          if (sscanf(id(${uid}_grid).state.c_str(), "%d;%d;%d;%d", &offset, &dim, &today, &key) != 4 ||
+              offset < 0 || offset > 6 || dim < 28 || dim > 31) {
+            return;  // no valid data from HA yet
+          }
+
+          // event days -> bit mask
+          uint32_t mask = 0;
+          int v = 0; bool in_num = false;
+          for (char c : id(${uid}_days).state + ";") {
+            if (c >= '0' && c <= '9') { v = v * 10 + (c - '0'); in_num = true; }
+            else {
+              if (in_num && v >= 1 && v <= 31) mask |= (1UL << v);
+              v = 0; in_num = false;
+            }
+          }
+
+          const int rows = (offset + dim + 6) / 7;   // 4..6
+          const int cells = rows * 7;
+
+          int k = 0;
+          for (int i = 0; i < cells; i++) {
+            int day = i - offset + 1;
+            if (day >= 1 && day <= dim) {
+              if (day == today) snprintf(labels[i], sizeof(labels[i]), "#${accent_color | replace('0x', '') | replace('#', '')} %d#", day);
+              else              snprintf(labels[i], sizeof(labels[i]), "%d", day);
+            } else {
+              strcpy(labels[i], " ");   // NOT "" – that is the map terminator!
+            }
+            btn_map[k++] = labels[i];
+            if (i % 7 == 6 && i != cells - 1) btn_map[k++] = "\n";
+          }
+          btn_map[k] = "";
+
+          lv_obj_t *m = id(${uid}_matrix)->obj;
+          lv_buttonmatrix_set_map(m, btn_map);
+          // In C++ "enum | enum" yields an int -> cast back to the enum type
+          lv_buttonmatrix_clear_button_ctrl_all(m, (lv_buttonmatrix_ctrl_t)(
+              LV_BUTTONMATRIX_CTRL_HIDDEN | LV_BUTTONMATRIX_CTRL_CHECKED |
+              LV_BUTTONMATRIX_CTRL_RECOLOR | LV_BUTTONMATRIX_CTRL_DISABLED));
+          for (int i = 0; i < cells; i++) {
+            int day = i - offset + 1;
+            if (day < 1 || day > dim) {           // empty cells: keep their space, invisible
+              lv_buttonmatrix_set_button_ctrl(m, i, LV_BUTTONMATRIX_CTRL_HIDDEN);
+              continue;
+            }
+            if (mask & (1UL << day)) lv_buttonmatrix_set_button_ctrl(m, i, LV_BUTTONMATRIX_CTRL_CHECKED);
+            if (day == today)        lv_buttonmatrix_set_button_ctrl(m, i, LV_BUTTONMATRIX_CTRL_RECOLOR);
+          }
+
+          // month title from yyyymm in the configured language
+          static const char *const MONTHS[12] = {"${ month_names | join('", "') }"};
+          int mon = key % 100;
+          if (mon >= 1 && mon <= 12) {
+            id(${uid}_month_name) = MONTHS[mon - 1];
+            std::string t = "${title_format}";
+            size_t p;
+            if ((p = t.find("{month}")) != std::string::npos) t.replace(p, 7, id(${uid}_month_name));
+            if ((p = t.find("{year}")) != std::string::npos) t.replace(p, 6, std::to_string(key / 100));
+            lv_label_set_text(id(${uid}_title_label), t.c_str());
+          }
+
+          id(${uid}_offset) = offset;
+          id(${uid}_dim) = dim;
+          // month or day change: select "today" or the 1st
+          if (key != id(${uid}_month_key) || today != id(${uid}_today) ||
+              id(${uid}_sel_day) < 1 || id(${uid}_sel_day) > dim) {
+            id(${uid}_month_key) = key;
+            id(${uid}_today) = today;
+            id(${uid}_sel_day) = today > 0 ? today : 1;
+          }
+      - script.execute: ${uid}_show_day
+
+  # -------------------------------------------------------------------
+  #  Event list for the selected day
+  # -------------------------------------------------------------------
+  - id: ${uid}_show_day
+    mode: queued
+    then:
+      - lvgl.label.update:
+          id: ${uid}_day_header
+          text: !lambda |-
+            int d = id(${uid}_sel_day);
+            if (d < 1) return std::string("${text_events}");
+            std::string t = (d == id(${uid}_today)) ? "${today_format}" : "${day_format}";
+            size_t p;
+            if ((p = t.find("{day}")) != std::string::npos) t.replace(p, 5, std::to_string(d));
+            if ((p = t.find("{month}")) != std::string::npos) t.replace(p, 7, id(${uid}_month_name));
+            return t;
+      - lvgl.label.update:
+          id: ${uid}_event_list
+          text: !lambda |-
+            int d = id(${uid}_sel_day);
+            if (d < 1) return std::string("");
+            char prefix[16];              // large enough for any int (otherwise -Wformat-truncation)
+            snprintf(prefix, sizeof(prefix), "%02d|", d);
+
+            const std::string &ev = id(${uid}_events).state;
+            std::string out;
+            size_t pos = 0;
+            while (pos < ev.size()) {
+              size_t nl = ev.find('\n', pos);
+              if (nl == std::string::npos) nl = ev.size();
+              if (ev.compare(pos, 3, prefix) == 0) {
+                size_t p2 = ev.find('|', pos + 3);
+                if (p2 != std::string::npos && p2 < nl) {
+                  std::string tm = ev.substr(pos + 3, p2 - pos - 3);
+                  out += (tm == "-") ? "${text_all_day}" : tm;
+                  out += "   ";
+                  out += ev.substr(p2 + 1, nl - p2 - 1);
+                  out += "\n";
+                }
+              }
+              pos = nl + 1;
+            }
+            if (out.empty()) return std::string("${text_no_events}");
+            out.pop_back();
+            return out;
+
+# ---------------------------------------------------------------------
+#  Widget – fills the page by default
+# ---------------------------------------------------------------------
+lvgl:
+  pages:
+    - id: !extend ${page_id}
+      widgets:
+        - obj:
+            id: ${uid}_container
+            width: ${width}
+            height: ${height}
+            align: ${align}
+            bg_color: ${container_color}
+            bg_opa: ${container_opa}
+            radius: 16
+            border_width: 0
+            pad_all: 14
+            scrollable: false
+            layout:
+              type: flex
+              flex_flow: ROW
+              pad_column: 16
+            widgets:
+              # ---------------- left side: month grid ----------------
+              - obj:
+                  flex_grow: 2
+                  height: 100%
+                  bg_opa: TRANSP
+                  border_width: 0
+                  pad_all: 0
+                  scrollable: false
+                  layout:
+                    type: flex
+                    flex_flow: COLUMN
+                    pad_row: 6
+                  widgets:
+                    # header:  <   October 2026   >
+                    - obj:
+                        width: 100%
+                        height: SIZE_CONTENT
+                        bg_opa: TRANSP
+                        border_width: 0
+                        pad_all: 0
+                        scrollable: false
+                        layout:
+                          type: flex
+                          flex_flow: ROW
+                          flex_align_cross: CENTER
+                          pad_column: 8
+                        widgets:
+                          - button:
+                              id: ${uid}_prev_btn
+                              width: 56
+                              height: 56
+                              radius: 28
+                              bg_color: ${panel_color}
+                              shadow_width: 0
+                              text_color: ${title_color}
+                              text_font: ${nav_font}
+                              text: ""            # LV_SYMBOL_LEFT
+                              pressed:
+                                bg_color: ${pressed_color}
+                              on_click:
+                                - homeassistant.action:
+                                    action: input_number.decrement
+                                    data:
+                                      entity_id: ${offset_entity}
+
+                          # tapping the month name jumps back to the current month
+                          - label:
+                              id: ${uid}_title_label
+                              flex_grow: 1
+                              text: "${title_placeholder}"
+                              text_font: ${title_font}
+                              text_color: ${title_color}
+                              text_align: CENTER
+                              clickable: true
+                              on_click:
+                                - homeassistant.action:
+                                    action: input_number.set_value
+                                    data:
+                                      entity_id: ${offset_entity}
+                                      value: "0"
+
+                          - button:
+                              id: ${uid}_next_btn
+                              width: 56
+                              height: 56
+                              radius: 28
+                              bg_color: ${panel_color}
+                              shadow_width: 0
+                              text_color: ${title_color}
+                              text_font: ${nav_font}
+                              text: ""            # LV_SYMBOL_RIGHT
+                              pressed:
+                                bg_color: ${pressed_color}
+                              on_click:
+                                - homeassistant.action:
+                                    action: input_number.increment
+                                    data:
+                                      entity_id: ${offset_entity}
+
+                    # weekday header row
+                    - obj:
+                        width: 100%
+                        height: SIZE_CONTENT
+                        bg_opa: TRANSP
+                        border_width: 0
+                        pad_all: 0
+                        pad_left: 4
+                        pad_right: 4
+                        scrollable: false
+                        layout:
+                          type: flex
+                          flex_flow: ROW
+                          pad_column: 4
+                        widgets:
+                          - label: { text: "${weekday_names[0]}", flex_grow: 1, text_align: CENTER, text_font: "${weekday_font}", text_color: "${weekday_color}" }
+                          - label: { text: "${weekday_names[1]}", flex_grow: 1, text_align: CENTER, text_font: "${weekday_font}", text_color: "${weekday_color}" }
+                          - label: { text: "${weekday_names[2]}", flex_grow: 1, text_align: CENTER, text_font: "${weekday_font}", text_color: "${weekday_color}" }
+                          - label: { text: "${weekday_names[3]}", flex_grow: 1, text_align: CENTER, text_font: "${weekday_font}", text_color: "${weekday_color}" }
+                          - label: { text: "${weekday_names[4]}", flex_grow: 1, text_align: CENTER, text_font: "${weekday_font}", text_color: "${weekday_color}" }
+                          - label: { text: "${weekday_names[5]}", flex_grow: 1, text_align: CENTER, text_font: "${weekday_font}", text_color: "${weekday_color}" }
+                          - label: { text: "${weekday_names[6]}", flex_grow: 1, text_align: CENTER, text_font: "${weekday_font}", text_color: "${weekday_color}" }
+
+                    # the actual grid – the map is replaced by script ${uid}_render
+                    - buttonmatrix:
+                        id: ${uid}_matrix
+                        width: 100%
+                        flex_grow: 1
+                        bg_opa: TRANSP
+                        border_width: 0
+                        pad_all: 4
+                        pad_row: 4
+                        pad_column: 4
+                        items:
+                          bg_color: ${panel_color}
+                          bg_opa: COVER
+                          text_color: ${cell_text_color}
+                          text_font: ${cell_font}
+                          radius: 10
+                          border_width: 0
+                          shadow_width: 0
+                          checked:                 # day with event(s)
+                            bg_color: ${event_day_color}
+                            text_color: ${title_color}
+                          pressed:
+                            bg_color: ${pressed_color}
+                        rows:
+                          - buttons: [{text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}]
+                          - buttons: [{text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}]
+                          - buttons: [{text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}]
+                          - buttons: [{text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}]
+                          - buttons: [{text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}]
+                          - buttons: [{text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}, {text: "-"}]
+                        on_click:
+                          - lambda: |-
+                              uint16_t b = lv_buttonmatrix_get_selected_button(id(${uid}_matrix)->obj);
+                              if (b == LV_BUTTONMATRIX_BUTTON_NONE) return;
+                              int day = (int) b - id(${uid}_offset) + 1;
+                              if (day < 1 || day > id(${uid}_dim)) return;
+                              id(${uid}_sel_day) = day;
+                          - script.execute: ${uid}_show_day
+
+              # ---------------- right side: events + back button ----------------
+              - obj:
+                  flex_grow: 1
+                  height: 100%
+                  bg_color: ${panel_color}
+                  radius: 12
+                  border_width: 0
+                  pad_all: 12
+                  scrollable: false
+                  layout:
+                    type: flex
+                    flex_flow: COLUMN
+                    pad_row: 10
+                  widgets:
+                    - label:
+                        id: ${uid}_day_header
+                        text: "${events_placeholder}"
+                        text_font: ${header_font}
+                        text_color: ${accent_color}
+
+                    # scrollable event list
+                    - obj:
+                        width: 100%
+                        flex_grow: 1
+                        bg_opa: TRANSP
+                        border_width: 0
+                        pad_all: 0
+                        scroll_dir: VER
+                        widgets:
+                          - label:
+                              id: ${uid}_event_list
+                              width: 100%
+                              long_mode: WRAP
+                              text: ""
+                              text_font: ${event_font}
+                              text_color: ${cell_text_color}
+                              text_line_space: 8
+
+                    # back to the home page (bottom right)
+                    - obj:
+                        width: 100%
+                        height: SIZE_CONTENT
+                        bg_opa: TRANSP
+                        border_width: 0
+                        pad_all: 0
+                        scrollable: false
+                        layout:
+                          type: flex
+                          flex_flow: ROW
+                          flex_align_main: END
+                        widgets:
+                          - button:
+                              id: ${uid}_back_btn
+                              height: 56
+                              pad_left: 20
+                              pad_right: 20
+                              radius: 12
+                              bg_color: ${home_btn_color}
+                              shadow_width: 0
+                              text_color: ${title_color}
+                              text_font: ${home_font}
+                              text: "  ${home_label}"     # LV_SYMBOL_HOME
+                              pressed:
+                                bg_color: ${pressed_color}
+                              on_click:
+                                - lvgl.page.show: ${home_page}

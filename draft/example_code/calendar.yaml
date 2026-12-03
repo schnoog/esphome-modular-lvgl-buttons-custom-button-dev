@@ -1,0 +1,39 @@
+# =====================================================================
+#  Example: calendar on its own page (excerpt from a device YAML)
+#  HA side: template sensor + input_number, see ha_display_kalender.yaml
+# =====================================================================
+
+packages:
+  cal_family: !include
+    file: draft/ui/calendar/calendar.yaml
+    vars:
+      uid: cal_family
+      page_id: cal_page
+      cal_sensor: sensor.display_kalender
+      offset_entity: input_number.display_kalender_offset
+
+  # Second calendar on the same page? Set both to half width
+  # (width: 50%, align: LEFT_MID / RIGHT_MID) – thanks to uid nothing collides:
+  # cal_waste: !include
+  #   file: draft/ui/calendar/calendar.yaml
+  #   vars:
+  #     uid: cal_waste
+  #     page_id: cal_page
+  #     cal_sensor: sensor.display_muellkalender
+  #     offset_entity: input_number.display_muell_offset
+  #     width: 50%
+  #     align: RIGHT_MID
+
+lvgl:
+  pages:
+    - id: cal_page
+      styles: page_style
+      bg_color: 0x18213A
+      bg_opa: COVER
+      <<: !include esphome-modular-lvgl-buttons/common/swipe_navigation.yaml
+      on_unload:                       # back to the current month when leaving
+        - homeassistant.action:
+            action: input_number.set_value
+            data:
+              entity_id: input_number.display_kalender_offset
+              value: "0"

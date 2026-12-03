@@ -1,0 +1,27 @@
+# =====================================================================
+#  button / local (online image) – like remote_onlineimage.yaml, but the
+#  tap triggers something on this device.
+#
+#   entity_id:   ID of a button component (e.g. template button, restart)
+#                → pressed via button.press
+#
+#  All other vars (layout, image, background) as in remote_onlineimage.yaml.
+#
+#  example:
+#    restart_tile: !include
+#      file: draft/ui/button/local_onlineimage.yaml
+#      vars:
+#        uid: restart_tile
+#        entity_id: restart_button
+#        row: 0
+#        column: 0
+#        text: "Restart"
+# =====================================================================
+
+packages:
+  core: !include _core_onlineimage.yaml
+
+script:
+- id: ${uid}_press
+  then:
+  - button.press: ${entity_id}

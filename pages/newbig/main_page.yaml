@@ -66,7 +66,7 @@ packages:
 
 
   temp_display: !include
-    file: ../../draft/ui/sensor/remote_area_triple_remoteimage.yaml
+    file: ../../draft/ui/sensor_area/remote_triple_onlineimage.yaml
     vars:
       uid: temp_display
       history: 1d          # Verlauf-Chart beim Antippen
@@ -93,7 +93,7 @@ packages:
 
 
   temp_multi_1_display: !include     # Wohnzimmer & Küche
-    file: ../../draft/ui/sensor/remote_area_double_remoteimage.yaml
+    file: ../../draft/ui/sensor_area/remote_double_onlineimage.yaml
     vars:
       uid: temp_multi_1_display
       history: 1d          # Verlauf-Chart beim Antippen
@@ -125,7 +125,7 @@ packages:
   # Sendspin: Cover + Titel/Interpret/Album (der Sendspin-Hub kommt aus dieser Kachel;
   # die Textzeilen auf media_page/solar_page hängen sich unten per !extend an).
   now_playing: !include
-    file: ../../draft/ui/sensor/sendspin_bg.yaml
+    file: ../../draft/ui/sendspin/now_playing_bg.yaml
     vars:
       uid: np
       row: 0
@@ -161,7 +161,7 @@ packages:
 
 
   temp_multi_vorne_display: !include     # Vor dem Haus
-    file: ../../draft/ui/sensor/remote_area_double_remoteimage.yaml
+    file: ../../draft/ui/sensor_area/remote_double_onlineimage.yaml
     vars:
       uid: temp_multi_vorne_display
       history: 1d          # Verlauf-Chart beim Antippen
@@ -194,7 +194,7 @@ packages:
 
 
   temp_multi_terrasse_display: !include     # Terrasse
-    file: ../../draft/ui/sensor/remote_area_double_remoteimage.yaml
+    file: ../../draft/ui/sensor_area/remote_double_onlineimage.yaml
     vars:
       uid: temp_multi_terrasse_display
       history: 1d          # Verlauf-Chart beim Antippen
@@ -227,7 +227,7 @@ packages:
 
 
   temp_soltest: !include             # Netz / Solar / Verbrauch
-    file: ../../draft/ui/sensor/remote_area_triple_remoteimage.yaml
+    file: ../../draft/ui/sensor_area/remote_triple_onlineimage.yaml
     vars:
       uid: temp_soltest
       history: 1d          # Verlauf-Chart beim Antippen
@@ -251,7 +251,7 @@ packages:
 
 
   heating_card: !include
-    file: ../../draft/ui/sensor/remote_quad_rows_remoteimage.yaml
+    file: ../../draft/ui/sensor_rows/remote_onlineimage.yaml
     vars:
       uid: heating_card
       row: 2

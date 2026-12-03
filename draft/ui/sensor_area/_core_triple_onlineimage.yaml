@@ -1,0 +1,175 @@
+# =====================================================================
+#  sensor_area (triple_onlineimage) – shared core (INTERNAL, do not include directly)
+#  Included by remote_triple_onlineimage.yaml and local_triple_onlineimage.yaml; all vars are documented there.
+#
+#  script contract (to be called by the data source):
+#    ${uid}_set_1(x: float)   value 1 (sensor1_entity)
+#    ${uid}_set_2(x: float)   value 2 (sensor2_entity)
+#    ${uid}_set_3(x: float)   value 3 (sensor3_entity)
+# =====================================================================
+
+globals:
+- id: ${uid}_current_value
+  type: float
+  initial_value: '0.0'
+- id: ${uid}_img_state          # 0 = pending, 1 = downloading, 2 = loaded
+  type: uint8_t
+  initial_value: '0'
+
+
+http_request:
+
+image:
+- platform: online_image
+  id: ${uid}_bg_image
+  url: '${image_url | default("http://localhost/no_image.png")}'
+  format: ${image_format | default("AUTO")}
+  type: RGB565
+  transparency: alpha_channel
+  resize: ${image_width | default(128)}x${image_height | default(128)}
+  update_interval: ${image_update_interval | default("never")}
+  on_download_finished:
+  - lambda: id(${uid}_img_state) = 2;
+  - lvgl.image.update:
+      id: img_${uid}
+      src: ${uid}_bg_image
+  - lvgl.widget.show: img_${uid}
+  on_error:
+  - lambda: id(${uid}_img_state) = 0;   # retry on next interval tick
+
+# ── Initial download once the network is up (works with WiFi and Ethernet) ──
+interval:
+- interval: 16s
+  then:
+  - if:
+      condition:
+        lambda: |-
+          return ${ 'true' if (image_url | default('')) != '' else 'false' } &&
+                 id(${uid}_img_state) == 0 &&
+                 network::is_connected();
+      then:
+      - lambda: id(${uid}_img_state) = 1;
+      - component.update: ${uid}_bg_image
+
+
+
+lvgl:
+  pages:
+  - id: !extend ${page_id | default("main_page")}
+    widgets:
+    - container:
+        id: ${uid}_tile
+        grid_cell_row_pos: ${row}
+        grid_cell_column_pos: ${column}
+        grid_cell_row_span: ${row_span | default(1)}
+        grid_cell_column_span: ${column_span | default(1)}
+        grid_cell_x_align: stretch
+        grid_cell_y_align: stretch
+        widgets:
+        - button:
+            bg_opa: ${bg_opa | default("COVER")}
+            clip_corner: true
+#            bg_image_src: ${background}
+#            bg_image_opa: ${bg_image_opa | default("40%")}
+            id: button_${uid}
+            bg_color: ${bg_color | default(button_off_color)}
+            bg_grad_color: ${bg_grad_color | default(bg_color | default(button_off_color))}
+            bg_grad_dir: ${bg_grad_dir | default("NONE")}
+            bg_main_stop: ${bg_main_stop | default(0)}
+            bg_grad_stop: ${bg_grad_stop | default(255)}
+            clickable: "${ 'true' if (history | default('')) != '' else 'false' }"   # no history → no tap action
+            on_click:
+            - script.execute:
+                id: hist_open
+                title: "${text | default('')}"
+                e1: "${history_entity1 | default(sensor1_entity)}"
+                e2: "${history_entity2 | default(sensor2_entity)}"
+                range: "${history | default('6h')}"
+            widgets:
+            - image:
+                id: img_${uid}
+                src: ${uid}_bg_image
+                align: ${image_alignment | default("center")}
+                opa: ${image_opa | default("COVER")}
+                hidden: true             # shown after successful download
+                y: ${image_y | default(0)}
+                x: ${image_x | default(0)}
+            - label:
+                id: icon_${uid}
+                text_font: $icon_font
+                align: ${icon_alignment | default("top_left")}
+                text_color: $icon_off_color
+                hidden: "${ 'false' if (icon | default('')) != '' else 'true' }"   # no icon → no label
+                text: "${icon | default('')}"
+                y: ${icon_y | default(0)}
+                x: ${icon_x | default(0)}
+            - label:
+                id: label_${uid}
+                align: ${label_alignment | default("top_mid")}
+                long_mode: wrap
+                width: 70%
+                text_color: $label_off_color
+                text_font: ${label_font | default(text_font)}
+                hidden: "${ 'false' if (text | default('')) != '' else 'true' }"   # no text → no label
+                text: "${text | default('')}"
+                y: ${label_y | default(0)}
+                x: ${label_x | default(0)}
+            - label:
+                id: value_1_${uid}
+                align: ${value_1_alignment | default("left_mid")}
+                text_font: ${sensor1_font | default(text_font)}
+                text_color: $label_on_color
+                text: "69.9 °C"
+                y: ${value_1_y | default(0)}
+                x: ${value_1_x | default(0)}
+            - label:
+                id: value_2_${uid}
+                align: ${value_2_alignment | default("right_mid")}
+                text_font: ${sensor2_font | default(text_font)}
+                text_color: $label_on_color
+                text: "12.3 %"
+                y: ${value_2_y | default(0)}
+                x: ${value_2_x | default(0)}
+            - label:
+                id: value_3_${uid}
+                align: ${value_3_alignment | default("bottom_right")}
+                text_font: ${sensor3_font | default(text_font)}
+                text_color: $label_on_color
+                text: "765.4 hPa"
+                y: ${value_3_y | default(0)}
+                x: ${value_3_x | default(0)}
+
+# ── Abstract inputs: the data source delivers the values here ──
+script:
+- id: ${uid}_set_1
+  mode: queued
+  parameters:
+    x: float
+  then:
+    - lvgl.label.update:
+        id: value_1_${uid}
+        text:
+          format: "%.1f ${sensor1_unit | default('°C')}"
+          args: [ 'x' ]
+
+- id: ${uid}_set_2
+  mode: queued
+  parameters:
+    x: float
+  then:
+    - lvgl.label.update:
+        id: value_2_${uid}
+        text:
+          format: "%.1f ${sensor2_unit | default('%%')}"
+          args: [ 'x' ]
+
+- id: ${uid}_set_3
+  mode: queued
+  parameters:
+    x: float
+  then:
+    - lvgl.label.update:
+        id: value_3_${uid}
+        text:
+          format: "%.1f ${sensor3_unit | default('hPa')}"
+          args: [ 'x' ]

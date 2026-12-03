@@ -1,0 +1,89 @@
+# =====================================================================
+#  button / remote_imageswitch – button with a state-dependent look AND a
+#  state-dependent HA action
+#
+#  The main function is the tap (→ button). The look comes from the shared
+#  core draft/ui/image_switch/ – all look, image and layout vars as well as
+#  mode: text | numeric are described in image_switch/remote_onlineimage.yaml.
+#
+#  On tap, the action belonging to the look CURRENTLY SHOWN is run,
+#  e.g. "auto" → switch to "day", "day" → back to "auto".
+#
+#  -- additional vars (all optional; without an action nothing happens in that look) --
+#   state_N_action:        HA action for look N, e.g. "select.select_option",
+#                          "switch.turn_off", "script.turn_on", "climate.set_hvac_mode"
+#   state_N_action_data:   extra data as a mapping, e.g. {option: "day"}
+#   state_N_action_entity: entity_id sent along (default: entity_id;
+#                          "" = no entity_id, e.g. for "script.my_script")
+#   default_action, default_action_data, default_action_entity:
+#                          the same for the default look (no match, "unavailable" …)
+#
+#  notes:
+#    - In HA, enable "Allow the device to perform Home Assistant actions" in
+#     the ESPHome integration options, otherwise taps do nothing.
+#    - The look only changes once HA reports the new state.
+#
+#  example (heating mode: tap toggles auto ↔ day):
+#    heating_mode_btn: !include
+#     file: draft/ui/button/remote_imageswitch_onlineimage.yaml
+#     vars:
+#       uid: heating_mode_btn
+#       entity_id: "select.thermostat_hc1_mode"
+#       row: 0
+#       column: 0
+#       state_1: "auto"
+#       state_1_label: "Auto"
+#       state_1_action: select.select_option
+#       state_1_action_data: {option: "day"}
+#       state_2: "day"
+#       state_2_label: "Manual"
+#       state_2_action: select.select_option
+#       state_2_action_data: {option: "auto"}
+# =====================================================================
+
+packages:
+  core: !include
+    file: ../image_switch/_core_onlineimage.yaml
+    vars:
+      tap_enabled: true
+  source: !include ../image_switch/_source_remote.yaml
+
+script:
+# ── Tap: run the action that belongs to the value currently shown ───────────
+- id: ${uid}_tap
+  then:
+  - if:
+      condition:
+        lambda: return id(${uid}_state_idx) == 0 && ${ 'true' if (default_action | default('')) != '' else 'false' };
+      then:
+      - homeassistant.action:
+          action: ${default_action | default('none.none')}
+          data: "${ dict(default_action_data | default({}), **({'entity_id': (default_action_entity | default(entity_id))} if (default_action_entity | default(entity_id)) != '' else {})) }"
+  - if:
+      condition:
+        lambda: return id(${uid}_state_idx) == 1 && ${ 'true' if (state_1_action | default('')) != '' else 'false' };
+      then:
+      - homeassistant.action:
+          action: ${state_1_action | default('none.none')}
+          data: "${ dict(state_1_action_data | default({}), **({'entity_id': (state_1_action_entity | default(entity_id))} if (state_1_action_entity | default(entity_id)) != '' else {})) }"
+  - if:
+      condition:
+        lambda: return id(${uid}_state_idx) == 2 && ${ 'true' if (state_2_action | default('')) != '' else 'false' };
+      then:
+      - homeassistant.action:
+          action: ${state_2_action | default('none.none')}
+          data: "${ dict(state_2_action_data | default({}), **({'entity_id': (state_2_action_entity | default(entity_id))} if (state_2_action_entity | default(entity_id)) != '' else {})) }"
+  - if:
+      condition:
+        lambda: return id(${uid}_state_idx) == 3 && ${ 'true' if (state_3_action | default('')) != '' else 'false' };
+      then:
+      - homeassistant.action:
+          action: ${state_3_action | default('none.none')}
+          data: "${ dict(state_3_action_data | default({}), **({'entity_id': (state_3_action_entity | default(entity_id))} if (state_3_action_entity | default(entity_id)) != '' else {})) }"
+  - if:
+      condition:
+        lambda: return id(${uid}_state_idx) == 4 && ${ 'true' if (state_4_action | default('')) != '' else 'false' };
+      then:
+      - homeassistant.action:
+          action: ${state_4_action | default('none.none')}
+          data: "${ dict(state_4_action_data | default({}), **({'entity_id': (state_4_action_entity | default(entity_id))} if (state_4_action_entity | default(entity_id)) != '' else {})) }"

@@ -1,0 +1,33 @@
+# =====================================================================
+#  image_switch – data source local ESPHome component (INTERNAL)
+#
+#  entity_id is the ID of a sensor, text_sensor OR binary_sensor on this
+#  device. Instead of !extend (which would need a different top-level key
+#  depending on the type) a generic callback attaches to the component at
+#  boot; the value is converted to text depending on the type:
+#    sensor        → "%g"         (for mode: numeric)
+#    text_sensor   → unchanged    (for mode: text)
+#    binary_sensor → "on" / "off" (for mode: text, state_1: "on" …)
+# =====================================================================
+
+esphome:
+  on_boot:
+  - priority: -100
+    then:
+    - lambda: |-
+        auto *c = id(${entity_id});
+        auto cb = [](const auto &st) {
+          using T = std::decay_t<decltype(st)>;
+          if constexpr (std::is_same_v<T, std::string>) {
+            id(${uid}_current_value) = st;
+          } else if constexpr (std::is_same_v<T, bool>) {
+            id(${uid}_current_value) = st ? "on" : "off";
+          } else {
+            char buf[24];
+            snprintf(buf, sizeof(buf), "%g", (double) st);
+            id(${uid}_current_value) = buf;
+          }
+          id(${uid}_sync_state)->execute();
+        };
+        c->add_on_state_callback(cb);
+        if (c->has_state()) cb(c->state);

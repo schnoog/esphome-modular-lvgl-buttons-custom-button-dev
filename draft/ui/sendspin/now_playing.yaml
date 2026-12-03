@@ -1,13 +1,12 @@
-# ══════════════════════════════════════════════════════════════════════════════
+# =====================================================================
 #  Sendspin Now-Playing Tile
 #  Shows cover art, title, artist and album of the current Sendspin group
 #  (e.g. Music Assistant) inside a single grid tile.
-# ══════════════════════════════════════════════════════════════════════════════
 #
-#  Usage:
+#  usage:
 #    packages:
 #      now_playing: !include
-#        file: draft/ui/sensor/sendspin.yaml
+#        file: draft/ui/sendspin/now_playing.yaml
 #        vars:
 #          uid: now_playing
 #          page_id: music_page
@@ -15,11 +14,11 @@
 #          column: 0
 #          column_span: 2
 #
-#  Required vars:
+#  required vars:
 #    uid                  Unique prefix for all IDs of this tile
 #    row, column          Grid position on the page
 #
-#  Optional vars:         (default)
+#  optional vars:         (default)
 #    page_id              main_page      Page the tile is added to
 #    row_span             1
 #    column_span          1
@@ -42,13 +41,11 @@
 #    bg_main_stop         0              0..255, where bg_color starts to fade
 #    bg_grad_stop         255            0..255, where bg_grad_color is reached
 #
-#
-#  Exposed IDs:
+#  exposed IDs:
 #    ${uid}_tile, button_${uid}, ${uid}_cover_widget, ${uid}_album_slot,
 #    ${uid}_album_art, value_title_${uid}, value_artist_${uid},
 #    value_album_${uid}, ${uid}_sync_state
-# ═════════════════════════════════════════════
-
+# =====================================================================
 
 globals:
 - id: ${uid}_current_title

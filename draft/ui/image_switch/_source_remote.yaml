@@ -1,0 +1,15 @@
+# =====================================================================
+#  image_switch – data source Home Assistant (INTERNAL)
+#  Reads entity_id (optional: attribute) as text – works for text and
+#  numeric values alike; the core does the evaluation.
+# =====================================================================
+
+text_sensor:
+- platform: homeassistant
+  id: ${uid}_ha_value
+  entity_id: ${entity_id}
+  attribute: ${attribute | default("")}
+  internal: true
+  on_value:
+  - lambda: id(${uid}_current_value) = x;
+  - script.execute: ${uid}_sync_state

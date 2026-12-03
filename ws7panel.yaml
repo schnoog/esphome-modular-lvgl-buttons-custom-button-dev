@@ -94,7 +94,7 @@ packages:
 
 
   outdoor_temp_tile: !include
-    file: draft/ui/sensor/remote_remoteimage.yaml
+    file: draft/ui/sensor/remote_onlineimage.yaml
     vars:
       # Klima: Stahlblau → Navy
       bg_grad_dir: VER
@@ -119,7 +119,7 @@ packages:
 
 
   temp_multi_1_display: !include     # Wohnzimmer & Küche
-    file: draft/ui/sensor/remote_area_double_remoteimage.yaml
+    file: draft/ui/sensor_area/remote_double_onlineimage.yaml
     vars:
       # Klima: Stahlblau → Navy
       bg_grad_dir: VER
@@ -158,7 +158,7 @@ packages:
       page_id: "main_page"  
 
   temp_display: !include
-    file: draft/ui/sensor/remote_area_triple_remoteimage.yaml
+    file: draft/ui/sensor_area/remote_triple_onlineimage.yaml
     vars:
       # Klima: Stahlblau → Navy
       bg_grad_dir: VER
@@ -187,7 +187,7 @@ packages:
 
 
   page_button_main_media: !include
-    file: draft/ui/page/page_button_remoteimage.yaml
+    file: draft/ui/page/page_button_onlineimage.yaml
     vars:
       # Medien: Violett → tiefes Violett
       bg_grad_dir: VER
@@ -230,7 +230,7 @@ packages:
 
 
   temp_heating_vorlauf_btn: !include
-    file: draft/ui/sensor/remote_remoteimage.yaml
+    file: draft/ui/sensor/remote_onlineimage.yaml
     vars:
       # Heizung: Kupfer → Dämmer-Violett
       bg_grad_dir: VER
@@ -261,7 +261,7 @@ packages:
 
 
   power_einspeisung_btn: !include
-    file: draft/ui/sensor/remote_numeric_imageswitch_remoteimages.yaml
+    file: draft/ui/image_switch/remote_onlineimage.yaml
     vars:
       uid: power_einspeisung
       entity_id: "sensor.stromzahler_momentanwirkleistung"
@@ -289,19 +289,20 @@ packages:
     #   image_opa:             opacity of the image, e.g. 60% to keep text readable (default: COVER)
     #   image_update_interval: re-download interval, e.g. 15min (default: never = load once)
     #   ── Value-dependent background ──
-      threshold: 1         #    value > threshold → "high" look, otherwise "low" look (default: 0)
+      mode: numeric
+      state_1: "1"          # Schwelle: Wert > 1 → Look 1
     #   bg_opa:                background opacity. 0%-100% or TRANSP / COVER (optional, default: COVER)
     #   bg_color_low:          background colour, low state   (default: $button_off_color)
     #   bg_color_high:         background colour, high state  (default: same as bg_color_low)
     #   bg_grad_color_low:     2nd gradient colour, low state  (default: same as bg_color_low)
     #   bg_grad_color_high:    2nd gradient colour, high state (default: same as bg_color_high)
     #   bg_grad_dir:           NONE | VER | HOR (default: NONE = solid colour)
-      image_url_high: "http://192.168.178.119:8123/local/images/netzbezug_aktuell.png"
+      state_1_image_url: "http://192.168.178.119:8123/local/images/netzbezug_aktuell.png"
       page_id: "main_page"   
 
 
   img_heating_mode_btn: !include
-    file: draft/ui/sensor/remote_text_imageswitch_remoteimages.yaml
+    file: draft/ui/image_switch/remote_onlineimage.yaml
     vars:
       uid: img_heating_mode
       entity_id: "select.thermostat_hc1_mode"
@@ -331,7 +332,7 @@ packages:
 
 
   heating_quad: !include
-    file: draft/ui/sensor/remote_quad_rows_remoteimage.yaml
+    file: draft/ui/sensor_rows/remote_onlineimage.yaml
     vars:
       uid: heating_quad
       row: 2
@@ -372,7 +373,7 @@ packages:
 
 #
   media_vero_play_yoga_akt_btn: !include
-    file: draft/ui/button/remote_remoteimage.yaml
+    file: draft/ui/button/remote_onlineimage.yaml
     vars:
       # Medien: Violett → tiefes Violett
       bg_grad_dir: VER
@@ -392,7 +393,7 @@ packages:
       image_format: PNG    #      AUTO | PNG | JPEG | BMP | QOI   (default: AUTO, needs a correct
 
   sendspin_info_btn: !include
-    file: draft/ui/sensor/sendspin.yaml
+    file: draft/ui/sendspin/now_playing.yaml
     vars:
       # Medien: Violett → tiefes Violett
       bg_grad_dir: VER
@@ -423,12 +424,16 @@ packages:
       date_format: "{weekday}, {day}."
 
   mycalendar: !include
-    file: draft/ui/calendar/calendar_backend.yaml
+    file: draft/ui/calendar/calendar.yaml
     vars:
+      uid: cal
       cal_sensor: sensor.display_kalender
-      page_id: "cal_page" 
-      row: 0
-      column: 0
+      page_id: cal_page
+      weekday_names: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+      title_placeholder: "Kalender"
+      events_placeholder: "Termine"
+      home_page: main_page
+      home_label: "Start"
       month_names: ["Januar", "Februar", "März", "April", "Mai", "Juni",
                     "Juli", "August", "September", "Oktober", "November", "Dezember"]
       day_format: "{day}. {month}"
@@ -542,16 +547,8 @@ lvgl:
       bg_color: 0x18213A      # Fallback
       bg_opa: COVER
       bg_grad: page_bg_grad      
-      <<: !include esphome-modular-lvgl-buttons/common/swipe_navigation.yaml      
-      widgets:
-        - !include
-          file: draft/ui/calendar/calendar_widget.yaml   # Pfad relativ zur Hauptdatei anpassen
-          vars:
-            weekday_names: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
-            title_placeholder: "Kalender"
-            events_placeholder: "Termine"
-            home_page: main_page
-            home_label: "Start"
+      <<: !include esphome-modular-lvgl-buttons/common/swipe_navigation.yaml
+      # Inhalt kommt aus dem Package "mycalendar" (draft/ui/calendar/calendar.yaml)
 
 
         # You can use the package section above to add prebuilt button types or build your own custom button from scratch here.

@@ -32,7 +32,7 @@ packages:
 
 
   img_heating_mode_btn: !include
-    file: ../../draft/ui/button/remote_text_imageswitch_action_remoteimages.yaml
+    file: ../../draft/ui/button/remote_imageswitch_onlineimage.yaml
     vars:
       uid: img_heating_mode
       entity_id: "select.thermostat_hc1_mode"
@@ -68,7 +68,7 @@ packages:
       state_3_action: script.buderus_operation_auto
 
   img_heating_daypart_btn: !include
-    file: ../../draft/ui/sensor/remote_text_imageswitch_remoteimages.yaml
+    file: ../../draft/ui/image_switch/remote_onlineimage.yaml
     vars:
       uid: img_heating_daypart
       entity_id: "sensor.thermostat_hc1_modetype"
@@ -97,7 +97,7 @@ packages:
 
 
   img_heating_saison_btn: !include
-    file: ../../draft/ui/sensor/remote_text_imageswitch_remoteimages.yaml
+    file: ../../draft/ui/image_switch/remote_onlineimage.yaml
     vars:
       uid: img_heating_saison
       entity_id: "sensor.thermostat_hc1_summermode"
@@ -124,7 +124,7 @@ packages:
 
   # Remote — Home Assistant sensor entity
   outdoor_temp_heating_btn: !include
-    file: ../../draft/ui/sensor/remote_remoteimage.yaml
+    file: ../../draft/ui/sensor/remote_onlineimage.yaml
     vars:
       uid: outdoor_temp_heating_btn
       history: 7d          # Verlauf-Chart beim Antippen
@@ -151,7 +151,7 @@ packages:
   #binary_sensor.boiler_burngas burner
 
   img_heating_burner_btn: !include
-    file: ../../draft/ui/sensor/remote_text_imageswitch_remoteimages.yaml
+    file: ../../draft/ui/image_switch/remote_onlineimage.yaml
     vars:
       uid: img_heating_burner
       entity_id: "binary_sensor.boiler_burngas"
@@ -175,7 +175,7 @@ packages:
       state_2_image_url: "${img_base}/heizung_brenner_aus_128_150.png"
 
   img_heating_active_btn: !include
-    file: ../../draft/ui/sensor/remote_text_imageswitch_remoteimages.yaml
+    file: ../../draft/ui/image_switch/remote_onlineimage.yaml
     vars:
       uid: img_heating_active
       entity_id: "binary_sensor.boiler_heatingactive"
@@ -200,7 +200,7 @@ packages:
 
 
   temp_heating_vorlauf_btn: !include
-    file: ../../draft/ui/sensor/remote_remoteimage.yaml
+    file: ../../draft/ui/sensor/remote_onlineimage.yaml
     vars:
       uid: temp_heating_vorlauf
       history: 6h          # Verlauf-Chart beim Antippen
@@ -227,7 +227,7 @@ packages:
 
 
   temp_heating_ruecklauf_btn: !include
-    file: ../../draft/ui/sensor/remote_remoteimage.yaml
+    file: ../../draft/ui/sensor/remote_onlineimage.yaml
     vars:
       uid: temp_heating_ruecklauf
       history: 6h          # Verlauf-Chart beim Antippen
@@ -255,7 +255,7 @@ packages:
 
   # Party-Modus: Stunden mit − / + setzen (number.set_value)
   heating_party: !include
-    file: ../../draft/ui/sensor/remote_number_stepper_remoteimage.yaml
+    file: ../../draft/ui/number/remote_onlineimage.yaml
     vars:
       uid: heating_party
       entity_id: "number.thermostat_hc1_party"
@@ -285,7 +285,7 @@ packages:
   #binary_sensor.boiler_heatingactive
 
   press_heating_sys_btn: !include
-    file: ../../draft/ui/sensor/remote_remoteimage.yaml
+    file: ../../draft/ui/sensor/remote_onlineimage.yaml
     vars:
       uid: press_heating_sys
       history: 7d          # Verlauf-Chart beim Antippen
@@ -309,7 +309,7 @@ packages:
       value_alignment: center
 
   img_tapwater_active_btn: !include
-    file: ../../draft/ui/sensor/remote_text_imageswitch_remoteimages.yaml
+    file: ../../draft/ui/image_switch/remote_onlineimage.yaml
     vars:
       uid: img_tapwater_active
       entity_id: "binary_sensor.boiler_tapwateractive"
@@ -332,7 +332,7 @@ packages:
       state_2_image_url: "${img_base}/heisswasser_inaktiv.png"
 
   temp_heating_wasser_btn: !include
-    file: ../../draft/ui/sensor/remote_remoteimage.yaml
+    file: ../../draft/ui/sensor/remote_onlineimage.yaml
     vars:
       uid: temp_wasser_heating
       history: 1d          # Verlauf-Chart beim Antippen
@@ -359,7 +359,7 @@ packages:
 
 
   temp_heating_boiler_btn: !include
-    file: ../../draft/ui/sensor/remote_remoteimage.yaml
+    file: ../../draft/ui/sensor/remote_onlineimage.yaml
     vars:
       uid: temp_boiler_heating
       history: 6h          # Verlauf-Chart beim Antippen

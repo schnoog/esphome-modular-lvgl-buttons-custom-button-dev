@@ -1,18 +1,20 @@
-# Camera preview page button (own snapshot source + tile)
-# Convenience wrapper: creates a private camera source <uid>_snapshot
-# (draft/ui/camera/camera_source.yaml) and a tile showing it
-# (draft/ui/page/page_cameratile.yaml).
-# To show the same camera in several places, define the source once and use
-# page_cameratile.yaml with `source:` instead – one download, one buffer.
+# =====================================================================
+#  Camera preview page button (own snapshot source + tile)
+#  Convenience wrapper: creates a private camera source <uid>_snapshot
+#  (draft/ui/camera/camera_source.yaml) and a tile showing it
+#  (draft/ui/page/page_cameratile.yaml).
+#  To show the same camera in several places, define the source once and use
+#  page_cameratile.yaml with `source:` instead – one download, one buffer.
 #
-# Requires a global `http_request:` component in the main config.
+#  Requires a global `http_request:` component in the main config.
 #
-# vars:
-#   uid, camera_url, update_interval, image_width, image_height, buffer_size
-#     → see camera_source.yaml
-#   row, column, row_span, column_span, text, page_id, click_page,
-#   bg_color, bg_grad_dir, bg_grad_color, bg_main_stop, bg_grad_stop
-#     → see page_cameratile.yaml
+#  vars:
+#    uid, camera_url, update_interval, image_width, image_height, buffer_size
+#      → see camera_source.yaml
+#    row, column, row_span, column_span, text, page_id, click_page,
+#    bg_color, bg_grad_dir, bg_grad_color, bg_main_stop, bg_grad_stop
+#      → see page_cameratile.yaml
+# =====================================================================
 
 packages:
   source: !include
