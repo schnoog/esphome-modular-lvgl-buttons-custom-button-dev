@@ -109,7 +109,7 @@ python3 -m venv venv
 ```
 
 ```bash
-venv/bin/pip install "esphome>=2026.11"
+venv/bin/pip install esphome -U
 ```
 
 The ESPHome dashboard / Home Assistant add-on works too, as long as both
@@ -198,5 +198,3 @@ See the README in each `draft/ui/<type>/` folder for all variables.
 
 - [agillis/esphome-modular-lvgl-buttons](https://github.com/agillis/esphome-modular-lvgl-buttons) –
   the library these tiles are built for.
-- [agillis/esphome-lvgl-screenshot](https://github.com/agillis/esphome-lvgl-screenshot) –
-  origin of the vendored `lvgl_screenshot` component (MIT).
