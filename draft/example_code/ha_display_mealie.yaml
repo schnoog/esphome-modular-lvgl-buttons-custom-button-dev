@@ -1,0 +1,205 @@
+# =====================================================================
+#  Home Assistant – package for the display recipe page (Mealie)
+#  Store e.g. as /config/packages/display_mealie.yaml
+#  Needs the Mealie integration (Settings → Devices & services → Mealie).
+#
+#  Creates:
+#    sensor.display_mealie_rezepte   recipe list + meal plan of the next 7 days
+#      state    = number of recipes
+#      recipes  = "slug|name|cat1;cat2|tag1;tag2\n…"   (sorted by name)
+#      categories = "cat1\ncat2\n…"   categories used by at least one recipe (sorted)
+#      plan     = "slug|days|weekday|type|title\n…"
+#                 days    = days from today (0 = today, 1 = tomorrow, …)
+#                 weekday = 0 = Monday … 6 = Sunday
+#                 type    = breakfast / lunch / dinner / side / …  (Mealie entry type)
+#                 slug    = empty for plan entries without a recipe (notes)
+#
+#    input_text.display_mealie_rezept  slug of the recipe to show – set by the display
+#
+#    sensor.display_mealie_rezept    the selected recipe
+#      state        = slug (the display checks it against its selection)
+#      name         = recipe name
+#      info         = "<servings>|<minutes>", e.g. "4|20" (each may be empty)
+#      ingredients  = ready-to-show text, one ingredient per line
+#      instructions = ready-to-show text, numbered steps
+#
+#  Display texts are prepared here; month/weekday/meal type names are
+#  translated by the display, so this package is language-independent.
+# =====================================================================
+
+input_text:
+  display_mealie_rezept:
+    name: Display Mealie Rezept
+    icon: mdi:chef-hat
+    max: 255
+    initial: ""
+
+template:
+  # -------------------------------------------------------------------
+  #  Recipe list + meal plan
+  # -------------------------------------------------------------------
+  - triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+      - trigger: time_pattern
+        minutes: "/30"
+      - trigger: time
+        at: "00:00:05"
+    actions:
+      - variables:
+          # first Mealie config entry – replace by a fixed id if you run several Mealie instances
+          entry: "{{ config_entry_id(integration_entities('mealie') | first) }}"
+
+      - action: mealie.get_recipes
+        data:
+          config_entry_id: "{{ entry }}"
+          result_limit: 300
+        response_variable: rec
+        continue_on_error: true
+
+      - action: mealie.get_mealplan
+        data:
+          config_entry_id: "{{ entry }}"
+          start_date: "{{ now().date() | string }}"
+          end_date: "{{ (now() + timedelta(days=6)).date() | string }}"
+        response_variable: mp
+        continue_on_error: true
+
+      - variables:
+          meal_data: >-
+            {# get_recipes answers {recipes: {items: [...], ...}} (older: {recipes: [...]}) #}
+            {% set r = rec.recipes if rec is defined and rec is mapping and 'recipes' in rec else [] %}
+            {% set items = r['items'] if r is mapping and 'items' in r else r %}
+            {% set ns = namespace(recipes=[], plan=[], cats=[]) %}
+            {% for x in items | sort(attribute='name') %}
+              {% set n = (x.name | default('?')).replace('|', '/').replace('\n', ' ').strip() %}
+              {% set n = n[:38] ~ '…' if n | length > 40 else n %}
+              {# categories / tags: names joined with ';' (no '|', ';' or line breaks inside) #}
+              {% set c = (x.categories or []) | map(attribute='name') | map('regex_replace', '[|;\\n]', ' ') | map('trim') | select | list %}
+              {% set t = (x.tags or []) | map(attribute='name') | map('regex_replace', '[|;\\n]', ' ') | map('trim') | select | list %}
+              {% set ns.cats = ns.cats + c %}
+              {% set ns.recipes = ns.recipes + [x.slug ~ '|' ~ n ~ '|' ~ (c | join(';')) ~ '|' ~ (t | join(';'))] %}
+            {% endfor %}
+
+            {% set plan = mp.mealplan if mp is defined and mp is mapping and 'mealplan' in mp else [] %}
+            {% set order = ['breakfast', 'lunch', 'dinner', 'side', 'dessert', 'snack', 'drink'] %}
+            {% for m in plan %}
+              {% set d = strptime((m.mealplan_date | string)[:10], '%Y-%m-%d').date() %}
+              {% set days = (d - now().date()).days %}
+              {% set rc = m.recipe if m.recipe is mapping else {} %}
+              {% set title = rc.get('name') or m.title or m.description or '?' %}
+              {% set title = title.replace('|', '/').replace('\n', ' ').strip() %}
+              {% set title = title[:38] ~ '…' if title | length > 40 else title %}
+              {% set t = (m.entry_type | string).split('.')[-1] | lower %}
+              {% set rank = order.index(t) if t in order else 9 %}
+              {% set ns.plan = ns.plan + ['%02d%d|%s|%d|%d|%s|%s' % (days, rank, rc.get('slug', ''), days, d.weekday(), t, title)] %}
+            {% endfor %}
+            {{ {'recipes': ns.recipes,
+                'categories': ns.cats | unique | sort | list,
+                'plan': (ns.plan | sort) | map('regex_replace', '^[0-9]+\\|', '') | list} }}
+
+    sensor:
+      - name: Display Mealie Rezepte
+        unique_id: display_mealie_rezepte
+        icon: mdi:book-open-variant
+        state: "{{ meal_data.recipes | count }}"
+        attributes:
+          recipes: "{{ meal_data.recipes | join('\n') }}"
+          categories: "{{ meal_data.categories | join('\n') }}"
+          plan: "{{ meal_data.plan | join('\n') }}"
+
+  # -------------------------------------------------------------------
+  #  Selected recipe (slug in input_text.display_mealie_rezept)
+  # -------------------------------------------------------------------
+  - triggers:
+      - trigger: state
+        entity_id: input_text.display_mealie_rezept
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+    conditions:
+      - condition: template
+        value_template: "{{ states('input_text.display_mealie_rezept') not in ['', 'unknown', 'unavailable'] }}"
+    actions:
+      - variables:
+          slug: "{{ states('input_text.display_mealie_rezept') }}"
+          entry: "{{ config_entry_id(integration_entities('mealie') | first) }}"
+
+      - action: mealie.get_recipe
+        data:
+          config_entry_id: "{{ entry }}"
+          recipe_id: "{{ slug }}"
+        response_variable: res
+        continue_on_error: true
+
+      - variables:
+          rcp: >-
+            {% set rc = res.recipe if res is defined and res is mapping and res.recipe is mapping else {} %}
+
+            {# characters the display font (GF_Latin_Core) does not have:
+               fractions → "1/3", everything outside Latin + common punctuation is dropped #}
+            {% macro clean(s) -%}
+              {{ (s | default('', true) | string).replace('\r', '').replace('⅓', '1/3').replace('⅔', '2/3')
+                 .replace('⅛', '1/8').replace('⅕', '1/5').replace('\t', ' ')
+                 | regex_replace('[^\\n\\x20-\\x7E\\xA0-\\u024F\\u2013-\\u2026\\u20AC]', '')
+                 | regex_replace(' {2,}', ' ') | trim }}
+            {%- endmacro %}
+
+            {# ingredients: the imported original text, else Mealie's "display" text, else built from the parts #}
+            {% set ns = namespace(ing=[], ins=[], step=0) %}
+            {% for i in rc.get('ingredients', []) or [] %}
+              {% if i.get('title') %}
+                {% set ns.ing = ns.ing + (['', clean(i.title) ~ ':'] if ns.ing else [clean(i.title) ~ ':']) %}
+              {% endif %}
+              {% set t = i.get('original_text') or i.get('display') or '' %}
+              {% if not t %}
+                {% set u = i.unit.get('name') if i.get('unit') is mapping else i.get('unit') %}
+                {% set f = i.food.get('name') if i.get('food') is mapping else i.get('food') %}
+                {% set q = i.get('quantity') if i.get('quantity') and not i.get('disable_amount') else none %}
+                {% set t = [('%g' % q) if q else '', u or '', f or '', i.get('note') or ''] | select | join(' ') %}
+              {% endif %}
+              {% if clean(t) %}
+                {% set ns.ing = ns.ing + ['• ' ~ clean(t)] %}
+              {% endif %}
+            {% endfor %}
+
+            {# instructions: numbered steps. Section titles only where they change, and only
+               if the recipe has more than one (imports often put "Zubereitung" on every step).
+               The description is left out – imported ones are mostly ad text. #}
+            {% set steps = rc.get('instructions', []) or [] %}
+            {% set show_titles = (steps | map(attribute='title') | select | unique | list | count) > 1 %}
+            {% set ns2 = namespace(last='') %}
+            {% for s in steps %}
+              {% if show_titles and s.get('title') and s.title != ns2.last %}
+                {% set ns.ins = ns.ins + [clean(s.title) ~ ':'] %}
+                {% set ns2.last = s.title %}
+              {% endif %}
+              {% if clean(s.get('text')) %}
+                {% set ns.step = ns.step + 1 %}
+                {% set ns.ins = ns.ins + [ns.step ~ '.  ' ~ clean(s.text), ''] %}
+              {% endif %}
+            {% endfor %}
+
+            {# info = "<servings>|<minutes>" – the display formats it in its language #}
+            {% set sv = rc.get('recipe_servings') or rc.get('recipe_yield_quantity') or 0 %}
+            {% set secs = rc.get('total_time_seconds')
+                          or ((rc.get('prep_time_seconds') or 0) + (rc.get('perform_time_seconds') or 0)) %}
+            {% set info = ('%g' % sv if sv else '') ~ '|' ~ ((secs // 60) | int if secs else '') %}
+            {{ {'name': clean(rc.get('name')),
+                'info': info,
+                'ingredients': (ns.ing | join('\n'))[:4000],
+                'instructions': (ns.ins | join('\n')).strip()[:10000]} }}
+
+    sensor:
+      - name: Display Mealie Rezept
+        unique_id: display_mealie_rezept
+        icon: mdi:chef-hat
+        state: "{{ slug if rcp.name else '' }}"
+        attributes:
+          name: "{{ rcp.name }}"
+          info: "{{ rcp.info }}"
+          ingredients: "{{ rcp.ingredients }}"
+          instructions: "{{ rcp.instructions }}"

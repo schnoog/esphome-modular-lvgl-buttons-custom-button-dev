@@ -12,6 +12,7 @@ Now-playing tile for the [Sendspin](https://www.music-assistant.io/) group this 
 |---|---|
 | `now_playing.yaml` | Small cover next to title / artist / album |
 | `now_playing_bg.yaml` | Cover fills the whole tile, the three lines sit on semi-transparent bands; crossfade between covers |
+| `player_control.yaml` | Power button for the device's own Sendspin player (`sendspin` switch `type: enabled`) + volume slider / − / + for the local media player |
 
 ## Variables
 
@@ -65,3 +66,25 @@ now_playing: !include
 - Empty lines (e.g. no album) are hidden, including their band.
 - RAM (`_bg`): two cover buffers of width × height × 2 bytes (256 × 256 ≈ 2 × 128 kB) plus the fallback image.
 - Square covers in a wide tile: use the tile **width** for both `image_width` and `image_height`, the rounded tile clips the overflow.
+
+## Player control (`player_control.yaml`)
+
+Needs a `sendspin` switch with `type: enabled` and a media player that plays the
+`sendspin` media source (e.g. `speaker_source` with `sendspin_media_source` in its
+`media_pipeline`). Required vars: `uid`, `row`, `column`, `enabled_switch`, `media_player`;
+optional: `text`, `text_on_playing`, `text_on_paused`, `text_on_idle`, `text_off`,
+`stop_on_off` (default `true`), fonts and colours – see the header of the file.
+
+```yaml
+player_control: !include
+  file: draft/ui/sendspin/player_control.yaml
+  vars:
+    uid: player_ctrl
+    row: 2
+    column: 4
+    column_span: 2
+    enabled_switch: sendspin_enabled
+    media_player: my_media_player
+    text: "Küche"
+```
+

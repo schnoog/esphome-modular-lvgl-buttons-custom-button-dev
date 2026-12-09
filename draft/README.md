@@ -25,15 +25,17 @@ They follow the same conventions as the library (one include per tile, `${uid}_`
 | [ui/button](ui/button/README.md) | Image button, and button with state-dependent look + action | ✅ | ✅ |
 | [ui/number](ui/number/README.md) | − / + stepper for a number entity | ✅ | ✅ |
 | [ui/calendar](ui/calendar/README.md) | Month calendar with event list (needs a small HA package) | — | ✅ |
+| [ui/mealie](ui/mealie/README.md) | Recipe list + recipe view for Mealie (needs a small HA package) | — | ✅ |
 | [ui/weather](ui/weather/README.md) | Forecast tile + hourly forecast page | — | ✅ |
 | [ui/camera](ui/camera/README.md) | Shared camera snapshot source | — | ✅ |
 | [ui/page](ui/page/README.md) | Page navigation tiles (local / online image, camera preview) | — | — |
 | [ui/clock](ui/clock/README.md) | Clock tile with a background gradient that follows the time of day | — | — |
-| [ui/sendspin](ui/sendspin/README.md) | Now-playing tile for a Sendspin (Music Assistant) group | ✅ | — |
+| [ui/sendspin](ui/sendspin/README.md) | Now-playing tile for a Sendspin (Music Assistant) group, player on/off + volume tile | ✅ | — |
+| [ui/kitchen_timer](ui/kitchen_timer/README.md) | Kitchen timer (countdown on the device, alarm via RTTTL) | — | — |
 | [ui/popup](ui/popup/README.md) | History chart popup shared by all tiles with `history` | — | ✅ |
 | [common](common/README.md) | Internal helpers (local data source) | | |
 | [components/lvgl_screenshot](components/lvgl_screenshot/README.md) | HTTP screenshot of the display | | |
-| [example_code](example_code/) | Calendar example + Home Assistant package | | |
+| [example_code](example_code/) | Calendar example + Home Assistant packages (calendar, Mealie) | | |
 
 ## Requirements
 

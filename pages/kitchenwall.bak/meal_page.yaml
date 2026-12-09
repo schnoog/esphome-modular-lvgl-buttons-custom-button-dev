@@ -1,0 +1,74 @@
+# =====================================================================
+#  kitchenwall – Seite "meal_page" (Rezepte aus Mealie)
+#  Eingebunden in kitchenwall.yaml unter packages: (Reihenfolge = Wisch-Reihenfolge).
+#  Pfade sind relativ zu dieser Datei (../../draft/…, ../../esphome-modular-lvgl-buttons/…).
+#  Daten: HA-Package draft/example_code/ha_display_mealie.yaml
+# =====================================================================
+
+packages:
+#  ____                    __  __            _
+# |  _ \ __ _  __ _  ___  |  \/  | ___  __ _| |
+# | |_) / _` |/ _` |/ _ \ | |\/| |/ _ \/ _` | |
+# |  __/ (_| | (_| |  __/ | |  | |  __/ (_| | |
+# |_|   \__,_|\__, |\___| |_|  |_|\___|\__,_|_|
+#             |___/
+
+  # Ein Include = Backend + Widget; landet per !extend auf meal_page
+  mealie: !include
+    file: ../../draft/ui/mealie/mealie.yaml
+    vars:
+      uid: mealie
+      page_id: meal_page
+      list_sensor: sensor.display_mealie_rezepte
+      recipe_sensor: sensor.display_mealie_rezept
+      select_entity: input_text.display_mealie_rezept
+      home_page: main_page
+      show_plan: false            # kein Wochenplan in Mealie → nur Rezeptliste (Kochbuch)
+      text_title: ""              # kein Titel: Platz für Kategorie + Suche
+      text_all_categories: "Alle Kategorien"
+      text_uncategorized: "Ohne Kategorie"
+      text_search: "Suche …"
+      text_no_match: "Nichts gefunden"
+      dropdown_width: 290         # "Suppen und Eintöpfe" passt ganz
+      search_width: 220
+      text_plan: "Wochenplan"
+      text_all: "Alle Rezepte"
+      text_ingredients: "Zutaten"
+      text_steps: "Zubereitung"
+      text_back: "Liste"
+      text_home: "Start"
+      text_loading: "Lade …"
+      text_no_recipes: "Keine Rezepte"
+      text_no_plan: "Nichts geplant"
+      text_today: "Heute"
+      text_tomorrow: "Morgen"
+      weekday_names: ["Montag", "Dienstag", "Mittwoch", "Donnerstag",
+                      "Freitag", "Samstag", "Sonntag"]
+      text_breakfast: "Frühstück"
+      text_lunch: "Mittag"
+      text_dinner: "Abend"
+      text_side: "Beilage"
+      text_servings: "{n} Portionen"
+      text_minutes: "{n} Min."
+      # Nunito (GF_Latin_Core) → Umlaute; nav_font bleibt Montserrat (LVGL-Symbole)
+      title_font: nunito_28
+      header_font: nunito_24
+      list_font: nunito_20
+      text_font: nunito_20       # Küche: aus etwas Abstand lesbar
+      info_font: nunito_20
+      # Farben passend zu den Navy-Kacheln von kitchenwall
+      container_color: "0x18213A"
+      container_opa: 60%
+      panel_color: "0x2A3A5C"
+
+
+# ── Seitendefinition ──
+lvgl:
+  pages:
+    - id: meal_page
+      styles: page_style
+      bg_color: 0x18213A      # Fallback
+      bg_opa: COVER
+      bg_grad: page_bg_grad
+      <<: !include ../../esphome-modular-lvgl-buttons/common/swipe_navigation.yaml
+      # Inhalt kommt aus dem Package "mealie" oben

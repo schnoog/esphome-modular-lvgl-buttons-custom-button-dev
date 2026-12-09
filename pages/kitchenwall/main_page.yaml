@@ -1,0 +1,306 @@
+# =====================================================================
+#  kitchenwall – Seite "main_page" (Hauptseite Küche)
+#  Eingebunden in kitchenwall.yaml unter packages: (Reihenfolge = Wisch-Reihenfolge).
+#  Pfade sind relativ zu dieser Datei (../../draft/…, ../../esphome-modular-lvgl-buttons/…);
+#  Farben ($grad_*) und ${img_base} kommen aus den substitutions in kitchenwall.yaml.
+#
+#  Raster 4x8 (Zelle ≈ 128x150 px):
+#
+#        0   1   2   3   4   5   6   7
+#      ┌───────┬───────┬───────┬───────┐
+#   0  │Küche/ │Wetter │ Now   │ Uhr   │
+#      │  WZ   │3 Tage │playing│       │
+#      ├───────┼───────┤ (Cover├───────┤
+#   1  │Terras-│Küchen-│  bg)  │Kamera │
+#      │  se   │wecker ├───────┤Eingang│
+#   2  │Vorne  │       │Player │       │
+#      │       │       │ein/aus│       │
+#      │       │       │+Lautst│       │
+#      ├───────┼───────┼───────┼───────┤
+#   3  │Rezepte│ Media │ Licht │Kalend.│
+#      └───────┴───────┴───────┴───────┘
+# =====================================================================
+
+packages:
+  # ── Zeile 0 ──
+  temp_multi_1_display: !include     # Wohnzimmer & Küche
+    file: ../../draft/ui/sensor_area/remote_double_onlineimage.yaml
+    vars:
+      uid: temp_multi_1_display
+      history: 1d          # Verlauf-Chart beim Antippen
+      sensor_entity1: "sensor.sensor_bmp280_4_bmp280_4_temperature_2" # Küche
+      sensor_entity2: "sensor.sensor_bmp280_3_bmp280_3_temperature_2" # WZ
+      sensor_1_icon: $mdi_silverware_fork_knife
+      sensor_2_icon: $mdi_sofa
+      sensor_unit1: "°C"
+      sensor_unit2: "°C"
+      row: 0
+      column: 0
+      column_span: 2
+      text: "Küche & WZ"
+      icon: $mdi_thermometer
+      sensor_font: "nunito_48"
+      label_font: "nunito_36"
+      value_x: 50
+      value_sensor2_x: 50
+      value_sensor2_y: 25
+      page_id: "main_page"
+      bg_grad_dir: VER
+      bg_color: $grad_klima_top
+      bg_grad_color: $grad_klima_bottom
+      # image_url: "${img_base}/tile_bg_erdgeschoss.png"
+      # image_format: PNG
+      # image_width: 256
+      # image_height: 150
+
+
+  # Wettervorhersage: 3 Tage, Tipp auf einen Tag öffnet weather_page
+  weather_tile: !include
+    file: ../../draft/ui/weather/forecast_tile.yaml
+    vars:
+      uid: wx
+      row: 0
+      column: 2
+      column_span: 2
+      page_id: "main_page"
+      click_page: weather_page
+      days: 3
+      weekday_short: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+      today_short: "Heute"
+      bg_grad_dir: VER
+      bg_color: $grad_klima_top
+      bg_grad_color: $grad_klima_bottom
+
+  # Sendspin: Cover + Titel/Interpret/Album. Der Sendspin-Hub (sendspin:) kommt aus
+  # dieser Kachel; der Player selbst (Media-Source) steckt in kitchenwall.yaml.
+  now_playing: !include
+    file: ../../draft/ui/sendspin/now_playing_bg.yaml
+    vars:
+      uid: np
+      row: 0
+      column: 4
+      column_span: 2
+      row_span: 2
+      image_width: 250
+      image_height: 290
+      image_alignment: top_left
+#      title_alignment: top_right
+#      artist_alignment: right_mid
+#      album_alignment: bottom_left
+
+
+      album_alignment: top_left
+      title_alignment: center
+      title_y: -30
+      artist_alignment: bottom_mid
+      artist_y: -30
+      text_max_width_album: 90%
+      text_max_width_artist: 90%
+      text_max_width_title: 95%
+      title_long_mode: "wrap"
+      artist_long_mode: "wrap"
+      album_long_mode: "wrap"
+      label_font_title: nunito_30
+      label_font_artist: nunito_24
+      label_font_album: nunito_20
+      page_id: "main_page"
+      bg_grad_dir: VER
+      bg_color: $grad_media_top
+      bg_grad_color: $grad_media_bottom
+
+
+  clock_main: !include
+    file: ../../draft/ui/clock/daytime_gradient_clock.yaml
+    vars:
+      uid: clock_main
+      row: 0
+      column: 6
+      column_span: 2
+      page_id: "main_page"
+      weekday_names: ["Montag", "Dienstag", "Mittwoch", "Donnerstag",
+                      "Freitag", "Samstag", "Sonntag"]
+      date_format: "{weekday}, {day}."
+      date_font: nunito_24
+      time_font: nunito_72
+      time_y: 14
+
+
+  # ── Zeile 1–2 ──
+  temp_multi_terrasse_display: !include     # Terrasse
+    file: ../../draft/ui/sensor_area/remote_double_onlineimage.yaml
+    vars:
+      uid: temp_multi_terrasse_display
+      history: 1d          # Verlauf-Chart beim Antippen
+      sensor_entity1: "sensor.sensor_bmp280_1_bmp280_1_temperature_2" # Box
+      sensor_entity2: "sensor.sensor_bmp280_1_ext_temperature" #Sensor
+      sensor_1_icon: $mdi_flower_pollen_outline
+      sensor_2_icon: $mdi_thermometer_probe
+      sensor_unit1: "°C"
+      sensor_unit2: "°C"
+      row: 1
+      column: 0
+      column_span: 2
+      text: "Terrasse"
+      icon: $mdi_thermometer
+      sensor_font: "nunito_48"
+      label_font: "nunito_36"
+      value_x: 50
+      value_sensor2_x: 50
+      value_sensor2_y: 25      
+      page_id: "main_page"
+      bg_grad_dir: VER
+      bg_color: $grad_klima_top
+      bg_grad_color: $grad_klima_bottom
+      # image_url: "${img_base}/tile_bg_terrasse.png"
+      # image_format: PNG
+      # image_width: 256
+      # image_height: 150
+      # image_opa: 80%
+
+
+  temp_multi_vorne_display: !include     # Vor dem Haus
+    file: ../../draft/ui/sensor_area/remote_double_onlineimage.yaml
+    vars:
+      uid: temp_multi_vorne_display
+      history: 1d          # Verlauf-Chart beim Antippen
+      sensor_entity1: "sensor.sensor_bmp280_2_bmp280_2_temperature_2" # Box
+      sensor_entity2: "sensor.sensor_bmp280_2_ext_temperature_2" #Sensor
+      sensor_1_icon: $mdi_cupboard
+      sensor_2_icon: $mdi_thermometer_probe
+      sensor_unit1: "°C"
+      sensor_unit2: "°C"
+      row: 2
+      column: 0
+      column_span: 2
+      text: "Vorne"
+      icon: $mdi_thermometer
+      sensor_font: "nunito_48"
+      label_font: "nunito_36"
+      value_x: 50
+      value_sensor2_x: 50
+      value_sensor2_y: 25      
+      page_id: "main_page"
+      bg_grad_dir: VER
+      bg_color: $grad_klima_top
+      bg_grad_color: $grad_klima_bottom
+      # image_url: "${img_base}/tile_bg_vor_dem_haus.png"
+      # image_format: PNG
+      # image_width: 256
+      # image_height: 150
+      # image_opa: 20%
+
+
+  # Küchenwecker: zählt auf dem Display selbst herunter (kein HA nötig),
+  # +1/+5/+10 startet sofort; abgelaufen → Kachel rot, Display wach, Melodie.
+  kitchen_timer: !include
+    file: ../../draft/ui/kitchen_timer/kitchen_timer.yaml
+    vars:
+      uid: ktimer
+      row: 1
+      column: 2
+      column_span: 2
+      row_span: 2
+      page_id: "main_page"
+      text: "Küchenwecker"
+      entity_name: "Küchenwecker"
+      bg_grad_dir: VER
+      bg_color: $grad_heizung_top          # Kupfer → Dämmer-Violett: warm, "Herd"
+      bg_grad_color: $grad_heizung_bottom
+
+  # Sendspin-Player des Displays: ein/aus + Lautstärke (direkt unter dem Cover)
+  player_control: !include
+    file: ../../draft/ui/sendspin/player_control.yaml
+    vars:
+      uid: player_ctrl
+      row: 2
+      column: 4
+      column_span: 2
+      page_id: "main_page"
+      enabled_switch: sendspin_enabled     # kitchenwall.yaml, switch platform sendspin
+      media_player: my_media_player
+      text: "Küche"
+      bg_grad_dir: VER
+      bg_color: $grad_media_bottom         # setzt den Verlauf der Cover-Kachel fort
+      bg_grad_color: 0x141020
+
+  kamera_eingang: !include
+    file: ../../draft/ui/page/page_cameratile.yaml
+    vars:
+      uid: kamera_eingang
+      row: 1
+      column: 6
+      column_span: 2
+      row_span: 2
+      text: "Eingang"
+      source: cam_eingang         # gemeinsame Quelle aus kitchenwall.yaml
+      click_page: "cam_page"
+      page_id: "main_page"
+      bg_grad_dir: VER
+      bg_color: $grad_cam_top
+      bg_grad_color: $grad_cam_bottom
+
+
+ # Nav (Menü: Grafiken aktiv)
+  page_button_main_meal: !include
+    file: ../../draft/ui/page/page_button_localimage.yaml
+    vars:
+      uid: page_button_main_meal
+      row: 3
+      column: 0
+      column_span: 2
+      text: "Rezepte"
+      icon: $mdi_chef_hat
+      page_id: "main_page"
+      click_page: "meal_page"
+      image: nav_recipes
+
+  page_button_main_media: !include
+    file: ../../draft/ui/page/page_button_localimage.yaml
+    vars:
+      uid: page_button_main_media
+      row: 3
+      column: 2
+      column_span: 2
+      text: "Media"
+      icon: $mdi_page_next
+      page_id: "main_page"
+      click_page: "media_page"
+      image: nav_media
+
+  page_button_main_lights: !include
+    file: ../../draft/ui/page/page_button_localimage.yaml
+    vars:
+      uid: page_button_main_lights
+      row: 3
+      column: 4
+      column_span: 2
+      text: "Licht"
+      icon: $mdi_page_next
+      page_id: "main_page"
+      click_page: "light_page"
+      image: nav_lights
+
+  page_button_main_cal: !include
+    file: ../../draft/ui/page/page_button_localimage.yaml
+    vars:
+      uid: page_button_main_cal
+      row: 3
+      column: 6
+      column_span: 2
+      text: "Kalender"
+      icon: $mdi_page_next
+      page_id: "main_page"
+      click_page: "cal_page"
+      image: nav_cal
+
+
+# ── Seitendefinition ──
+lvgl:
+  pages:
+    - id: main_page
+      layout: 4x8
+      styles: page_style
+      bg_color: 0x18213A      # Fallback
+      bg_opa: COVER
+      bg_grad: page_bg_grad
+      <<: !include ../../esphome-modular-lvgl-buttons/common/swipe_navigation.yaml

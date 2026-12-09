@@ -375,6 +375,7 @@ packages:
   page_heating: !include pages/newbig/heating_page.yaml
   page_solar:   !include pages/newbig/solar_page.yaml
   page_cal:     !include pages/newbig/cal_page.yaml
+  page_meal:    !include pages/newbig/meal_page.yaml   # Mealie-Rezepte (HA-Package: draft/example_code/ha_display_mealie.yaml)
   page_weather: !include pages/newbig/weather_page.yaml
   lights_page:  !include pages/newbig/lights_page.yaml
   page_cam:     !include pages/newbig/cam_page.yaml

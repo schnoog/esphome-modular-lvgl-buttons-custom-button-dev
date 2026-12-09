@@ -1,0 +1,358 @@
+# =====================================================================
+#  kitchenwall – Seite "solar_page" (Strom / Solar)
+#  Eingebunden in kitchenwall.yaml unter packages: (Reihenfolge = Wisch-Reihenfolge).
+#  Pfade sind relativ zu dieser Datei (../../draft/…, ../../esphome-modular-lvgl-buttons/…);
+#  Farben ($grad_*) und ${img_base} kommen aus den substitutions in kitchenwall.yaml.
+# =====================================================================
+
+packages:
+#  ____                  _  _                  _
+# |  _ \ __ _  __ _  ___| || |       ___  ___ | | __ _ _ __
+# | |_) / _` |/ _` |/ _ \ || |_     / __|/ _ \| |/ _` | '__|
+# |  __/ (_| | (_| |  __/__   _|    \__ \ (_) | | (_| | |
+# |_|   \__,_|\__, |\___|  |_|      |___/\___/|_|\__,_|_|
+#             |___/
+
+# ##PAGE4
+
+  clock_solar: !include
+    file: ../../draft/ui/clock/daytime_gradient_clock.yaml
+    vars:
+      uid: clock_solar
+      row: 0
+      column: 6
+      column_span: 2
+      page_id: "solar_page"
+      weekday_names: ["Montag", "Dienstag", "Mittwoch", "Donnerstag",
+                      "Freitag", "Samstag", "Sonntag"]
+      date_format: "{weekday}, {day}."
+      date_font: nunito_24
+      time_font: nunito_72
+      time_y: 14
+
+  power_solar_currpower_btn: !include
+    file: ../../draft/ui/sensor/remote_onlineimage.yaml
+    vars:
+      uid: power_solar_currpower
+      history: 1d          # Verlauf-Chart beim Antippen
+      entity_id: "sensor.hm_power"
+      row: 0
+      column: 0
+      column_span: 2
+      #text: "Solar Dach"
+      #icon: $mdi_solar_power
+      unit: "W"
+      precision: 0
+      sensor_font: "nunito_36"
+      value_alignment: bottom_right
+      page_id: "solar_page"
+      bg_grad_dir: VER
+      bg_color: $grad_solar_top
+      bg_grad_color: $grad_solar_bottom
+      image_url: "${img_base}/solar_aktuell_mc.png"
+      image_format: PNG
+      image_width: 256
+      image_height: 150
+      label_alignment: right_mid
+      icon_alignment: bottom_mid
+
+  power_solar_currpspower_btn: !include
+    file: ../../draft/ui/sensor/remote_onlineimage.yaml
+    vars:
+      uid: power_solar_currpspower
+      history: 1d          # Verlauf-Chart beim Antippen
+      entity_id: "sensor.solarbank_2_e1600_ac_solarleistung"
+      row: 0
+      column: 2
+      column_span: 2
+      #text: "Solar Speicher"
+      #icon: $mdi_solar_power
+      unit: "W"
+      precision: 0
+      sensor_font: "nunito_36"
+      value_alignment: bottom_right
+      page_id: "solar_page"
+      bg_grad_dir: VER
+      bg_color: $grad_solar_top
+      bg_grad_color: $grad_solar_bottom
+      image_url: "${img_base}/solarleistung_ps.png"
+      image_format: PNG
+      image_width: 256
+      image_height: 150
+      label_alignment: right_mid
+      icon_alignment: bottom_mid
+
+
+  power_hausabgabe_btn: !include
+    file: ../../draft/ui/sensor/remote_onlineimage.yaml
+    vars:
+      uid: power_hausabgabe
+      history: 1d          # Verlauf-Chart beim Antippen
+      entity_id: "sensor.solarbank_2_e1600_ac_ac_hausabgabe"
+      row: 1
+      column: 0
+      column_span: 2
+      #text: "Hausabgabe"
+      #icon: $mdi_power_socket_eu
+      unit: "W"
+      precision: 0
+      sensor_font: "nunito_36"
+      value_alignment: bottom_right
+      page_id: "solar_page"
+      bg_grad_dir: VER
+      bg_color: $grad_strom_top
+      bg_grad_color: $grad_strom_bottom
+      image_url: "${img_base}/hauseinspeisung.png"
+      image_format: PNG
+      image_width: 256
+      image_height: 150
+      label_alignment: right_mid
+      icon_alignment: bottom_mid
+
+  power_hausabgabelimit_btn: !include
+    file: ../../draft/ui/sensor/remote_onlineimage.yaml
+    vars:
+      uid: power_ehausabgabelimit
+      entity_id: "number.solarbank_2_e1600_ac_system_lastvorgabe"
+      row: 1
+      column: 2
+      column_span: 2
+      #text: "Abgabelimit"
+      #icon: $mdi_power_socket_eu
+      unit: "W"
+      precision: 0
+      sensor_font: "nunito_36"
+      value_alignment: bottom_right
+      page_id: "solar_page"
+      bg_grad_dir: VER
+      bg_color: $grad_strom_top
+      bg_grad_color: $grad_strom_bottom
+      image_url: "${img_base}/hauseinspeisungslimit.png"
+      image_format: PNG
+      image_width: 256
+      image_height: 150
+      label_alignment: right_mid
+      icon_alignment: bottom_mid
+
+  power_akkustand_btn: !include
+    file: ../../draft/ui/sensor/remote_onlineimage.yaml
+    vars:
+      uid: power_akkustand
+      history: 1d          # Verlauf-Chart beim Antippen
+      entity_id: "sensor.solarbank_2_e1600_ac_ladestand"
+      row: 2
+      column: 6
+      column_span: 2
+      #text: "Akku"
+      unit: "%"
+      precision: 0
+      sensor_font: "nunito_36"
+      value_alignment: bottom_right
+      page_id: "solar_page"
+      bg_grad_dir: VER
+      bg_color: $grad_strom_top
+      bg_grad_color: $grad_strom_bottom
+      image_url: "${img_base}/akkuladestand.png"
+      image_format: PNG
+      image_width: 256
+      image_height: 150
+      label_alignment: right_mid
+      icon_alignment: bottom_mid
+
+
+
+  # Akku: > 0 W = Laden (grün), sonst Entladen (kupfer)
+  power_akkunet_btn: !include
+    file: ../../draft/ui/image_switch/remote_onlineimage.yaml
+    vars:
+      uid: power_akkunet
+      history: 1d          # Verlauf-Chart beim Antippen
+      entity_id: "sensor.solarbank_2_e1600_ac_akkuleistung"
+      row: 1
+      column: 6
+      column_span: 2
+      #text: "Akku Leistung"
+      unit: "W"
+      precision: 0
+      sensor_font: "nunito_36"
+      value_alignment: bottom_right
+      page_id: "solar_page"
+      mode: numeric
+      state_1: "0"          # Schwelle: Wert > 0 → Look 1
+      bg_grad_dir: VER
+      bg_color: $grad_entladen_top
+      bg_grad_color: $grad_entladen_bottom
+      state_1_bg_color: $grad_laden_top
+      state_1_bg_grad_color: $grad_laden_bottom
+      image_url: "${img_base}/akku_entladeleistung.png"
+      state_1_image_url: "${img_base}/akku_ladeleistung.png"
+      image_format: PNG
+      image_width: 256
+      image_height: 150
+      label_alignment: right_mid
+      icon_alignment: bottom_mid
+
+
+
+
+  # Zähler: > 0 W = Netzbezug (kupfer), sonst Einspeisung (grün)
+  power_einspeisung_btn: !include
+    file: ../../draft/ui/image_switch/remote_onlineimage.yaml
+    vars:
+      uid: power_einspeisung
+      history: 6h          # Verlauf-Chart beim Antippen
+      entity_id: "sensor.stromzahler_momentanwirkleistung"
+      row: 2
+      column: 0
+      column_span: 2
+      #text: "Netz"
+      unit: "W"
+      precision: 0
+      sensor_font: "nunito_36"
+      value_alignment: bottom_right
+      page_id: "solar_page"
+      mode: numeric
+      state_1: "0"          # Schwelle: Wert > 0 → Look 1
+      bg_grad_dir: VER
+      bg_color: $grad_laden_top
+      bg_grad_color: $grad_laden_bottom
+      state_1_bg_color: $grad_entladen_top
+      state_1_bg_grad_color: $grad_entladen_bottom
+      image_url: "${img_base}/netzeinspeisung.png"
+      state_1_image_url: "${img_base}/netzbezug_aktuell.png"
+      image_format: PNG
+      image_width: 256
+      image_height: 150
+      label_alignment: right_mid
+      icon_alignment: bottom_mid
+
+
+  power_aktverbrauch_btn: !include
+    file: ../../draft/ui/sensor/remote_onlineimage.yaml
+    vars:
+      uid: power_aktverbrauch
+      history: 6h          # Verlauf-Chart beim Antippen
+      entity_id: "sensor.keller_stromzahler_momentaner_gesamtverbrauch"
+      row: 2
+      column: 2
+      column_span: 2
+      #text: "Verbrauch"
+      #icon: $mdi_power_socket_eu
+      unit: "W"
+      precision: 0
+      sensor_font: "nunito_36"
+      value_alignment: bottom_right
+      page_id: "solar_page"
+      bg_grad_dir: VER
+      bg_color: $grad_strom_top
+      bg_grad_color: $grad_strom_bottom
+      image_url: "${img_base}/stromverbrauch_gesamt.png"
+      image_format: PNG
+      image_width: 256
+      image_height: 150
+      label_alignment: right_mid
+      icon_alignment: bottom_mid
+
+
+  now_playing_solar: !include
+    file: ../../draft/ui/sendspin/now_playing.yaml
+    vars:
+      uid: np_solar
+      row: 0
+      column: 4
+      column_span: 2
+      row_span: 2
+      image_width: 100
+      image_height: 100
+      image_alignment: top_left
+#      title_alignment: top_right
+#      artist_alignment: right_mid
+#      album_alignment: bottom_left
+
+
+      album_alignment: top_right
+      title_alignment: right_mid
+      title_y: 10
+      artist_alignment: bottom_mid
+
+      text_max_width_album: 50%
+      text_max_width_artist: 90%
+      text_max_width_title: 95%
+      title_long_mode: "wrap"
+      artist_long_mode: "wrap"
+      album_long_mode: "wrap"
+      label_font_title: nunito_30
+      label_font_artist: nunito_24
+      label_font_album: nunito_20
+      page_id: "solar_page"
+      bg_grad_dir: VER
+      bg_color: $grad_media_top
+      bg_grad_color: $grad_media_bottom
+
+
+ # NAV (Menü: Grafiken aktiv)
+  page_button_solar_main: !include
+    file: ../../draft/ui/page/page_button_localimage.yaml
+    vars:
+      uid: page_button_solar_main
+      row: 3
+      column: 0
+      column_span: 2
+      text: ""
+      icon: $mdi_home
+      page_id: "solar_page"
+      click_page: "main_page"
+      image: nav_home
+
+  page_button_sol_media: !include
+    file: ../../draft/ui/page/page_button_localimage.yaml
+    vars:
+      uid: page_button_sol_media
+      row: 3
+      column: 2
+      column_span: 2
+      text: "Media"
+      icon: $mdi_page_next
+      page_id: "solar_page"
+      click_page: "media_page"
+      image: nav_media
+
+
+  page_button_sol_heating: !include
+    file: ../../draft/ui/page/page_button_localimage.yaml
+    vars:
+      uid: page_button_sol_heating
+      row: 3
+      column: 4
+      column_span: 2
+      text: "Heizung"
+      icon: $mdi_page_next
+      page_id: "solar_page"
+      click_page: "heating_page"
+      image: nav_heating
+
+
+  page_button_sol_cal: !include
+    file: ../../draft/ui/page/page_button_localimage.yaml
+    vars:
+      uid: page_button_sol_cal
+      row: 3
+      column: 6
+      column_span: 2
+      text: "Kalender"
+      icon: $mdi_page_next
+      page_id: "solar_page"
+      click_page: "cal_page"
+      image: nav_cal
+
+
+# ── Seitendefinition ──
+lvgl:
+  pages:
+    - id: solar_page
+      layout: 4x8
+      styles: page_style
+      bg_color: 0x18213A      # Fallback
+      bg_opa: COVER
+      bg_grad: page_bg_grad
+      <<: !include ../../esphome-modular-lvgl-buttons/common/swipe_navigation.yaml      

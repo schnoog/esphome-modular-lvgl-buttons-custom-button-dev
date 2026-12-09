@@ -1,0 +1,344 @@
+# =====================================================================
+#  Kitchen Timer Tile (Küchenwecker)
+#  A countdown that runs on the device itself – no Home Assistant needed.
+#  Made for wet/floury fingers: big buttons, adding time starts it right away.
+#
+#    ┌──────────────────────────┐
+#    │ ⏲  Küchenwecker          │
+#    │                          │
+#    │         07:30            │   big countdown (mm:ss, up to 99:59)
+#    │                          │
+#    │  [+1]   [+5]   [+10]     │   add minutes (and start)
+#    │  [ ▶ / ⏸ ]   [ ⟲ ]       │   pause/continue · reset
+#    └──────────────────────────┘
+#
+#  When it runs out the tile turns red, shows "Fertig!", the display wakes up
+#  and an RTTTL melody plays a few times. Tap the tile (or any button) to stop it.
+#
+#  usage:
+#    packages:
+#      timer: !include
+#        file: draft/ui/kitchen_timer/kitchen_timer.yaml
+#        vars:
+#          uid: ktimer
+#          page_id: main_page
+#          row: 1
+#          column: 2
+#          column_span: 2
+#          row_span: 2
+#
+#  required vars:
+#    uid                  Unique prefix for all IDs of this tile
+#    row, column          Grid position on the page
+#
+#  optional vars:         (default)
+#    page_id              main_page
+#    row_span             1              2 recommended (≈ 256 x 300 px)
+#    column_span          1              2 recommended
+#    text                 "Küchenwecker"
+#    text_done            "Fertig!"
+#    step1, step2, step3  1, 5, 10       Minutes added by the three buttons
+#    rtttl_id             my_rtttl       rtttl component that plays the alarm
+#    alarm_song           (beeps)        RTTTL string
+#    alarm_repeats        6              How often the song is repeated
+#    entity_name          "Küchenwecker" Name of the "expired" binary_sensor in HA
+#    header_font          nunito_24
+#    time_font            nunito_72
+#    button_font          nunito_24
+#    icon_font            $icon_font     needs $mdi_timer_outline, $mdi_play,
+#                                        $mdi_pause, $mdi_restart
+#    accent_color         0xFFB300       running countdown, play button
+#    alarm_color          0xB3261E       tile while ringing
+#    bg_color             $button_off_color
+#    bg_grad_dir          NONE           NONE | VER | HOR
+#    bg_grad_color        bg_color
+#
+#  notes:
+#    - Exposes a binary_sensor "<entity_name> abgelaufen" → HA can e.g. send a
+#      push notification or make an announcement elsewhere in the house.
+#    - The alarm uses the same rtttl/speaker as the SIP ringtones.
+#
+#  exposed IDs:
+#    ${uid}_tile, ${uid}_bg, ${uid}_time, ${uid}_play_icon,
+#    ${uid}_add (script, variable `minutes`), ${uid}_toggle, ${uid}_reset,
+#    ${uid}_ack, ${uid}_show, ${uid}_alarm (scripts),
+#    ${uid}_expired (binary_sensor)
+# =====================================================================
+
+globals:
+  - id: ${uid}_remaining          # seconds left
+    type: int
+    initial_value: "0"
+  - id: ${uid}_running
+    type: bool
+    initial_value: "false"
+  - id: ${uid}_ringing
+    type: bool
+    initial_value: "false"
+
+binary_sensor:
+  - platform: template
+    id: ${uid}_expired
+    name: "${entity_name | default('Küchenwecker')} abgelaufen"
+    icon: "mdi:timer-alert-outline"
+
+interval:
+  - interval: 1s
+    then:
+      - if:
+          condition:
+            lambda: 'return id(${uid}_running);'
+          then:
+            - lambda: 'id(${uid}_remaining)--;'
+            - if:
+                condition:
+                  lambda: 'return id(${uid}_remaining) <= 0;'
+                then:
+                  - lambda: |-
+                      id(${uid}_remaining) = 0;
+                      id(${uid}_running) = false;
+                  - script.execute: ${uid}_alarm
+                else:
+                  - script.execute: ${uid}_show
+
+script:
+  # ── Display ← state ──
+  - id: ${uid}_show
+    then:
+      - lvgl.label.update:
+          id: ${uid}_time
+          text: !lambda |-
+            if (id(${uid}_ringing)) return std::string("${text_done | default('Fertig!')}");
+            int s = id(${uid}_remaining);
+            char buf[8];
+            snprintf(buf, sizeof(buf), "%02d:%02d", s / 60, s % 60);
+            return std::string(buf);
+      - lvgl.label.update:
+          id: ${uid}_time
+          text_color: !lambda |-
+            if (id(${uid}_ringing)) return lv_color_hex(0xFFFFFF);
+            if (id(${uid}_running)) return lv_color_hex(${accent_color | default("0xFFB300")});
+            return lv_color_hex(id(${uid}_remaining) > 0 ? 0xFFFFFF : 0x7A8094);
+      - lvgl.label.update:
+          id: ${uid}_play_icon
+          text: !lambda 'return std::string(id(${uid}_running) ? "$mdi_pause" : "$mdi_play");'
+
+  # ── Add minutes (and start) ──
+  - id: ${uid}_add
+    parameters:
+      minutes: int
+    then:
+      - script.execute: ${uid}_ack
+      - lambda: |-
+          id(${uid}_remaining) = std::min(id(${uid}_remaining) + minutes * 60, 99 * 60 + 59);
+          id(${uid}_running) = true;
+      - script.execute: ${uid}_show
+
+  # ── Pause / continue ──
+  - id: ${uid}_toggle
+    then:
+      - if:
+          condition:
+            lambda: 'return id(${uid}_ringing);'
+          then:
+            - script.execute: ${uid}_ack
+          else:
+            - lambda: |-
+                if (id(${uid}_remaining) > 0) id(${uid}_running) = !id(${uid}_running);
+            - script.execute: ${uid}_show
+
+  # ── Reset ──
+  - id: ${uid}_reset
+    then:
+      - script.execute: ${uid}_ack
+      - lambda: |-
+          id(${uid}_running) = false;
+          id(${uid}_remaining) = 0;
+      - script.execute: ${uid}_show
+
+  # ── Time is up ──
+  - id: ${uid}_alarm
+    mode: restart
+    then:
+      - lambda: 'id(${uid}_ringing) = true;'
+      - binary_sensor.template.publish:
+          id: ${uid}_expired
+          state: true
+      - lvgl.resume:                       # Night mode: LVGL paused
+      - lvgl.widget.update:
+          id: ${uid}_bg
+          bg_color: ${alarm_color | default("0xB3261E")}
+          bg_grad_color: ${alarm_color | default("0xB3261E")}
+      - script.execute: ${uid}_show
+      - repeat:
+          count: ${alarm_repeats | default(6)}
+          then:
+            - rtttl.play:
+                id: ${rtttl_id | default("my_rtttl")}
+                rtttl: '${alarm_song | default("Wecker:d=16,o=6,b=180:c7,p,c7,p,c7,p,c7,4p,c7,p,c7,p,c7,p,c7,2p")}'
+            - wait_until:
+                condition:
+                  not:
+                    rtttl.is_playing:
+                      id: ${rtttl_id | default("my_rtttl")}
+                timeout: 10s
+            - delay: 1s
+      # stays red + "Fertig!" until someone taps it
+
+  # ── Acknowledge (stop ringing, back to normal look) ──
+  - id: ${uid}_ack
+    then:
+      - if:
+          condition:
+            lambda: 'return id(${uid}_ringing);'
+          then:
+            - script.stop: ${uid}_alarm
+            - rtttl.stop:
+                id: ${rtttl_id | default("my_rtttl")}
+            - lambda: 'id(${uid}_ringing) = false;'
+            - binary_sensor.template.publish:
+                id: ${uid}_expired
+                state: false
+            - lvgl.widget.update:
+                id: ${uid}_bg
+                bg_color: ${bg_color | default(button_off_color)}
+                bg_grad_color: ${bg_grad_color | default(bg_color | default(button_off_color))}
+            - script.execute: ${uid}_show
+
+
+lvgl:
+  pages:
+  - id: !extend ${page_id | default("main_page")}
+    widgets:
+    - container:
+        id: ${uid}_tile
+        grid_cell_row_pos: ${row}
+        grid_cell_column_pos: ${column}
+        grid_cell_row_span: ${row_span | default(1)}
+        grid_cell_column_span: ${column_span | default(1)}
+        grid_cell_x_align: stretch
+        grid_cell_y_align: stretch
+        widgets:
+        - button:
+            id: ${uid}_bg
+            width: 100%
+            height: 100%
+            bg_opa: COVER
+            bg_color: ${bg_color | default(button_off_color)}
+            bg_grad_color: ${bg_grad_color | default(bg_color | default(button_off_color))}
+            bg_grad_dir: ${bg_grad_dir | default("NONE")}
+            pad_all: 10
+            scrollable: false
+            on_click:                     # tap anywhere: stop ringing
+              - script.execute: ${uid}_ack
+            widgets:
+            # ── Header ──
+            - label:
+                align: top_left
+                x: 0
+                y: -4
+                text_font: ${icon_font | default(icon_font)}
+                text_color: ${accent_color | default("0xFFB300")}
+                text: $mdi_timer_outline
+            - label:
+                align: top_left
+                x: 46
+                y: 4
+                text_font: ${header_font | default("nunito_24")}
+                text_color: 0xFFFFFF
+                text: "${text | default('Küchenwecker')}"
+            # ── Countdown ──
+            - label:
+                id: ${uid}_time
+                align: center
+                y: -30
+                text_font: ${time_font | default("nunito_72")}
+                text_color: 0x7A8094
+                text: "00:00"
+            # ── +minutes ──
+            - button:
+                align: bottom_left
+                y: -58
+                width: 32%
+                height: 48
+                bg_color: 0xFFFFFF
+                bg_opa: 15%
+                shadow_width: 0
+                widgets:
+                  - label:
+                      align: center
+                      text_font: ${button_font | default("nunito_24")}
+                      text_color: 0xFFFFFF
+                      text: "+${step1 | default(1)}"
+                on_click:
+                  - script.execute:
+                      id: ${uid}_add
+                      minutes: ${step1 | default(1)}
+            - button:
+                align: bottom_mid
+                y: -58
+                width: 32%
+                height: 48
+                bg_color: 0xFFFFFF
+                bg_opa: 15%
+                shadow_width: 0
+                widgets:
+                  - label:
+                      align: center
+                      text_font: ${button_font | default("nunito_24")}
+                      text_color: 0xFFFFFF
+                      text: "+${step2 | default(5)}"
+                on_click:
+                  - script.execute:
+                      id: ${uid}_add
+                      minutes: ${step2 | default(5)}
+            - button:
+                align: bottom_right
+                y: -58
+                width: 32%
+                height: 48
+                bg_color: 0xFFFFFF
+                bg_opa: 15%
+                shadow_width: 0
+                widgets:
+                  - label:
+                      align: center
+                      text_font: ${button_font | default("nunito_24")}
+                      text_color: 0xFFFFFF
+                      text: "+${step3 | default(10)}"
+                on_click:
+                  - script.execute:
+                      id: ${uid}_add
+                      minutes: ${step3 | default(10)}
+            # ── Pause/continue · reset ──
+            - button:
+                align: bottom_left
+                width: 49%
+                height: 48
+                bg_color: ${accent_color | default("0xFFB300")}
+                bg_opa: COVER
+                shadow_width: 0
+                widgets:
+                  - label:
+                      id: ${uid}_play_icon
+                      align: center
+                      text_font: ${icon_font | default(icon_font)}
+                      text_color: 0x1A1A1A
+                      text: $mdi_play
+                on_click:
+                  - script.execute: ${uid}_toggle
+            - button:
+                align: bottom_right
+                width: 49%
+                height: 48
+                bg_color: 0xFFFFFF
+                bg_opa: 15%
+                shadow_width: 0
+                widgets:
+                  - label:
+                      align: center
+                      text_font: ${icon_font | default(icon_font)}
+                      text_color: 0xFFFFFF
+                      text: $mdi_restart
+                on_click:
+                  - script.execute: ${uid}_reset

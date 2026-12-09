@@ -33,6 +33,7 @@ sub-folder called `esphome-modular-lvgl-buttons/` (see [Setup](#setup-for-testin
 | [draft/ui/button](draft/ui/button/README.md) | Image button, and button with state-dependent look + action | ✅ | ✅ |
 | [draft/ui/number](draft/ui/number/README.md) | − / + stepper for a number entity | ✅ | ✅ |
 | [draft/ui/calendar](draft/ui/calendar/README.md) | Month calendar with event list (needs a small HA package) | — | ✅ |
+| [draft/ui/mealie](draft/ui/mealie/README.md) | Recipe list + recipe view for Mealie (needs a small HA package) | — | ✅ |
 | [draft/ui/weather](draft/ui/weather/README.md) | Forecast tile + hourly forecast page | — | ✅ |
 | [draft/ui/camera](draft/ui/camera/README.md) | Shared camera snapshot source | — | ✅ |
 | [draft/ui/page](draft/ui/page/README.md) | Page navigation tiles (local / online image, camera preview) | — | — |
@@ -41,7 +42,7 @@ sub-folder called `esphome-modular-lvgl-buttons/` (see [Setup](#setup-for-testin
 | [draft/ui/popup](draft/ui/popup/README.md) | History chart popup shared by all tiles with `history` | — | ✅ |
 | [draft/common](draft/common/README.md) | Internal helpers (local data source) | | |
 | [draft/components/lvgl_screenshot](draft/components/lvgl_screenshot/README.md) | HTTP screenshot of the display (with PSRAM fix for ESP32-P4) | | |
-| [draft/example_code](draft/example_code/) | Calendar example + Home Assistant package | | |
+| [draft/example_code](draft/example_code/) | Calendar example + Home Assistant packages (calendar, Mealie) | | |
 
 **local** = the tile shows a component on the display itself,
 **remote** = the tile shows a Home Assistant entity.
@@ -59,6 +60,7 @@ are real-world examples of how the tiles are combined:
 | [ws7panel.yaml](ws7panel.yaml) | Waveshare ESP32-S3-Touch-LCD-7 (800×480) – test display, every tile type on a few pages |
 | [newbig.yaml](newbig.yaml) | CrowPanel Advance 10.1" ESP32-P4 (HW v1.2) – multi-page panel, pages in [pages/newbig/](pages/newbig/) |
 | [big.yaml](big.yaml) | CrowPanel Advance 10.1" ESP32-P4 (HW v1.0) – same pages as `newbig.yaml` |
+| [kitchenwall.yaml](kitchenwall.yaml) | CrowPanel Advance 10.1" ESP32-P4 (HW v1.2) – kitchen wall panel, same hardware as `newbig.yaml`, pages in [pages/kitchenwall/](pages/kitchenwall/) |
 
 [images/](images/) holds the tile background images. Tiles of type
 `onlineimage` download them at runtime, so they have to be served somewhere

@@ -1,0 +1,976 @@
+# =====================================================================
+#  Mealie – recipe list + recipe view on one page
+#
+#  A single include provides everything: HA text sensors, globals, scripts
+#  and the LVGL widget, which is added to page ${page_id} via !extend.
+#  All IDs carry the prefix ${uid}_.
+#
+#  List view:   "Meal plan" (next 7 days) / "All recipes", 12 per page,
+#               < > to page. Tap a recipe → recipe view.
+#  Recipe view: name + yield/time, ingredients left, steps right
+#               (both scrollable), back to the list.
+#
+#  packages:
+#    mealie: !include
+#      file: draft/ui/mealie/mealie.yaml
+#      vars:
+#        uid: mealie
+#        page_id: meal_page
+#
+#  The data comes from a Home Assistant package:
+#  draft/example_code/ha_display_mealie.yaml
+#
+#  optional vars:         (default)
+#    page_id           page the widget appears on               main_page
+#    list_sensor       HA sensor with attributes recipes / plan sensor.display_mealie_rezepte
+#    recipe_sensor     HA sensor with the selected recipe       sensor.display_mealie_rezept
+#    select_entity     input_text the display writes the slug to input_text.display_mealie_rezept
+#    home_page         target of the home button                main_page
+#    start_mode        list shown first: plan | all             all
+#    show_plan         show the "Meal plan" / "All recipes"     true
+#                      buttons; false = recipe list only (cookbook)
+#    text_title        title at the top left of the list        ""
+#    show_categories   category dropdown in the list header     true
+#    show_search       search field + on-screen keyboard        true
+#                      (both filter the recipe list, not the meal plan;
+#                       search ignores case and umlauts, all words must match
+#                       name or tags)
+#    dropdown_width, search_width, keyboard_height             260, 240, 260
+#
+#    -- language (default: English) --
+#    text_plan, text_all            mode buttons                "Meal plan", "All recipes"
+#    text_ingredients, text_steps   panel headers               "Ingredients", "Steps"
+#    text_back                      back to the list            "List"
+#    text_home                      home button                 "Home"
+#    text_loading                                               "Loading…"
+#    text_no_recipes, text_no_plan  empty list                  "No recipes", "Nothing planned"
+#    text_today, text_tomorrow                                  "Today", "Tomorrow"
+#    weekday_names                  7 names, starting Monday
+#    text_breakfast, text_lunch, text_dinner, text_side         meal plan entry types
+#    text_servings, text_minutes    info line, {n} = number    "{n} servings", "{n} min"
+#    text_all_categories, text_uncategorized   dropdown         "All categories", "Uncategorized"
+#    text_search       search placeholder                       "Search"
+#    text_no_match     nothing found                            "No matching recipes"
+#    keyboard_font     keyboard keys (symbol glyphs!)           montserrat_24
+#
+#    -- fonts --  (Montserrat built-ins have no umlauts → pass Nunito & co.)
+#    title_font        recipe name                              montserrat_28
+#    header_font       mode buttons, panel headers              montserrat_20
+#    list_font         recipe buttons                           montserrat_20
+#    text_font         ingredients + steps                      montserrat_20
+#    info_font         yield / time                             montserrat_16
+#    nav_font          < > back / home (symbol glyphs!)         montserrat_20
+#
+#    -- colours (0xRRGGBB) --
+#    container_color, container_opa  background                 0x1C1C1E, COVER
+#    panel_color       panels, buttons                          0x2C2C2E
+#    pressed_color     pressed state                            0x48484A
+#    title_color       titles, button texts                     0xFFFFFF
+#    text_color        list + recipe texts                      0xE5E5EA
+#    info_color        yield / time, page counter               0x8E8E93
+#    accent_color      panel headers, active mode button        0xFFB300
+#
+#  Requirement: in HA under Settings > Devices > ESPHome > (device) >
+#  Configure, enable "Allow the device to perform Home Assistant actions".
+# =====================================================================
+
+defaults:
+  page_id: main_page
+  list_sensor: sensor.display_mealie_rezepte
+  recipe_sensor: sensor.display_mealie_rezept
+  select_entity: input_text.display_mealie_rezept
+  home_page: main_page
+  start_mode: all
+  show_plan: true
+  show_categories: true
+  show_search: true
+  text_title: ""
+  dropdown_width: 260
+  search_width: 240
+  keyboard_height: 260
+  text_all_categories: "All categories"
+  text_uncategorized: "Uncategorized"
+  text_search: "Search"
+  text_no_match: "No matching recipes"
+  keyboard_font: montserrat_24
+  width: 100%
+  height: 100%
+  align: CENTER
+  text_plan: "Meal plan"
+  text_all: "All recipes"
+  text_ingredients: "Ingredients"
+  text_steps: "Steps"
+  text_back: "List"
+  text_home: "Home"
+  text_loading: "Loading…"
+  text_no_recipes: "No recipes"
+  text_no_plan: "Nothing planned"
+  text_today: "Today"
+  text_tomorrow: "Tomorrow"
+  weekday_names: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+  text_breakfast: "Breakfast"
+  text_lunch: "Lunch"
+  text_dinner: "Dinner"
+  text_side: "Side"
+  text_servings: "{n} servings"
+  text_minutes: "{n} min"
+  title_font: montserrat_28
+  header_font: montserrat_20
+  list_font: montserrat_20
+  text_font: montserrat_20
+  info_font: montserrat_16
+  nav_font: montserrat_20
+  container_color: "0x1C1C1E"
+  container_opa: COVER
+  panel_color: "0x2C2C2E"
+  pressed_color: "0x48484A"
+  title_color: "0xFFFFFF"
+  text_color: "0xE5E5EA"
+  info_color: "0x8E8E93"
+  accent_color: "0xFFB300"
+
+globals:
+  - id: ${uid}_mode            # 0 = all recipes, 1 = meal plan
+    type: int
+    initial_value: '(strcmp("${start_mode}", "plan") == 0 && strcasecmp("${show_plan}", "true") == 0) ? 1 : 0'
+  - id: ${uid}_page            # current list page (0-based)
+    type: int
+    initial_value: "0"
+  - id: ${uid}_page_slugs      # slugs of the buttons on the current list page
+    type: std::vector<std::string>
+  - id: ${uid}_page_names      # their names (title while the recipe loads)
+    type: std::vector<std::string>
+  - id: ${uid}_sel_slug        # recipe shown in the recipe view
+    type: std::string
+    initial_value: '""'
+  - id: ${uid}_sel_name
+    type: std::string
+    initial_value: '""'
+  - id: ${uid}_cat             # category filter: "" = all, "\x01" = without category
+    type: std::string
+    initial_value: '""'
+  - id: ${uid}_query           # search text as typed
+    type: std::string
+    initial_value: '""'
+
+text_sensor:
+  # ---- list ----
+  - platform: homeassistant
+    id: ${uid}_recipes
+    entity_id: ${list_sensor}
+    attribute: recipes
+    internal: true
+    on_value:
+      - script.execute: ${uid}_render_list
+  - platform: homeassistant
+    id: ${uid}_plan
+    entity_id: ${list_sensor}
+    attribute: plan
+    internal: true
+    on_value:
+      - script.execute: ${uid}_render_list
+  - platform: homeassistant
+    id: ${uid}_categories
+    entity_id: ${list_sensor}
+    attribute: categories
+    internal: true
+    on_value:
+      - script.execute: ${uid}_update_categories
+
+  # ---- selected recipe (state = slug) ----
+  - platform: homeassistant
+    id: ${uid}_r_slug
+    entity_id: ${recipe_sensor}
+    internal: true
+    on_value:
+      - script.execute: ${uid}_render_recipe
+  - platform: homeassistant
+    id: ${uid}_r_name
+    entity_id: ${recipe_sensor}
+    attribute: name
+    internal: true
+    on_value:
+      - script.execute: ${uid}_render_recipe
+  - platform: homeassistant
+    id: ${uid}_r_info
+    entity_id: ${recipe_sensor}
+    attribute: info
+    internal: true
+    on_value:
+      - script.execute: ${uid}_render_recipe
+  - platform: homeassistant
+    id: ${uid}_r_ingredients
+    entity_id: ${recipe_sensor}
+    attribute: ingredients
+    internal: true
+    on_value:
+      - script.execute: ${uid}_render_recipe
+  - platform: homeassistant
+    id: ${uid}_r_steps
+    entity_id: ${recipe_sensor}
+    attribute: instructions
+    internal: true
+    on_value:
+      - script.execute: ${uid}_render_recipe
+
+script:
+  # -------------------------------------------------------------------
+  #  Category dropdown: "All" + categories from HA + "Without category"
+  #  (keeps the current choice if it still exists)
+  # -------------------------------------------------------------------
+  - id: ${uid}_update_categories
+    mode: queued
+    then:
+      - lambda: |-
+          // the dropdown keeps pointers to these strings → static storage
+          static std::vector<std::string> store;
+          store.clear();
+          store.push_back("${text_all_categories}");
+          const std::string &src = id(${uid}_categories).state;
+          size_t pos = 0;
+          while (pos < src.size()) {
+            size_t nl = src.find('\n', pos);
+            if (nl == std::string::npos) nl = src.size();
+            if (nl > pos) store.push_back(src.substr(pos, nl - pos));
+            pos = nl + 1;
+          }
+          store.push_back("${text_uncategorized}");
+
+          int sel = 0;
+          std::string &cat = id(${uid}_cat);
+          if (cat == "\x01") {
+            sel = store.size() - 1;
+          } else if (!cat.empty()) {
+            for (size_t i = 1; i + 1 < store.size(); i++)
+              if (store[i] == cat) sel = i;
+            if (sel == 0) cat = "";            // category no longer exists
+          }
+
+          FixedVector<const char *> opts;
+          opts.init(store.size());
+          for (auto &s : store) opts.push_back(s.c_str());
+          id(${uid}_cat_dd)->set_options(std::move(opts));
+          id(${uid}_cat_dd)->set_selected_index(sel, LV_ANIM_OFF);
+      - script.execute: ${uid}_render_list
+
+  # -------------------------------------------------------------------
+  #  List page: 6 rows x 2 columns of the current mode
+  # -------------------------------------------------------------------
+  - id: ${uid}_render_list
+    mode: queued
+    then:
+      - lambda: |-
+          constexpr int ROWS = 6, COLS = 2, PER = ROWS * COLS;
+          // Storage must be static: LVGL does NOT copy the map.
+          static std::string labels[PER];
+          static const char *btn_map[PER + ROWS + 1];
+          static const char *const WD[7] = {"${ weekday_names | join('", "') }"};
+
+          const bool plan = id(${uid}_mode) == 1;
+          const std::string &src = plan ? id(${uid}_plan).state : id(${uid}_recipes).state;
+
+          // lower case + umlauts folded (ä→a, ß→ss): "kase" finds "Käse"
+          auto fold = [](const std::string &s) {
+            std::string o;
+            o.reserve(s.size());
+            for (size_t i = 0; i < s.size(); i++) {
+              unsigned char c = s[i];
+              if (c == 0xC3 && i + 1 < s.size()) {
+                unsigned char d = s[++i];
+                switch (d) {
+                  case 0x84: case 0xA4: o += 'a'; break;    // Ä ä
+                  case 0x96: case 0xB6: o += 'o'; break;    // Ö ö
+                  case 0x9C: case 0xBC: o += 'u'; break;    // Ü ü
+                  case 0x9F: o += "ss"; break;              // ß
+                  default: o += (char) c; o += (char) (d >= 0x80 && d <= 0x9E ? d + 0x20 : d);
+                }
+              } else {
+                o += (char) tolower(c);
+              }
+            }
+            return o;
+          };
+
+          // search words (all must match), category filter – recipe list only
+          std::vector<std::string> words;
+          {
+            std::string q = fold(id(${uid}_query));
+            size_t p = 0;
+            while (p < q.size()) {
+              size_t sp = q.find(' ', p);
+              if (sp == std::string::npos) sp = q.size();
+              if (sp > p) words.push_back(q.substr(p, sp - p));
+              p = sp + 1;
+            }
+          }
+          const std::string &cat = id(${uid}_cat);   // "" = all, "\x01" = without category
+
+          // split into lines, filter
+          std::vector<std::string> lines;
+          size_t pos = 0;
+          while (pos < src.size()) {
+            size_t nl = src.find('\n', pos);
+            if (nl == std::string::npos) nl = src.size();
+            if (nl > pos) {
+              std::string ln = src.substr(pos, nl - pos);
+              bool ok = true;
+              if (!plan) {
+                // slug|name|cat1;cat2|tag1;tag2
+                size_t a = ln.find('|');
+                size_t b = a == std::string::npos ? std::string::npos : ln.find('|', a + 1);
+                size_t c = b == std::string::npos ? std::string::npos : ln.find('|', b + 1);
+                std::string name = a == std::string::npos ? ln : ln.substr(a + 1, b == std::string::npos ? std::string::npos : b - a - 1);
+                std::string cats = b == std::string::npos ? "" : ln.substr(b + 1, c == std::string::npos ? std::string::npos : c - b - 1);
+                std::string tags = c == std::string::npos ? "" : ln.substr(c + 1);
+                if (cat == "\x01") {
+                  ok = cats.empty();
+                } else if (!cat.empty()) {
+                  ok = (";" + cats + ";").find(";" + cat + ";") != std::string::npos;
+                }
+                if (ok && !words.empty()) {
+                  std::string hay = fold(name + " " + tags);
+                  for (auto &w : words)
+                    if (hay.find(w) == std::string::npos) { ok = false; break; }
+                }
+              }
+              if (ok) lines.push_back(ln);
+            }
+            pos = nl + 1;
+          }
+          const bool filtered = !plan && (!cat.empty() || !words.empty());
+
+          const int total = lines.size();
+          const int pages = total > 0 ? (total + PER - 1) / PER : 1;
+          if (id(${uid}_page) >= pages) id(${uid}_page) = pages - 1;
+          if (id(${uid}_page) < 0) id(${uid}_page) = 0;
+          const int first = id(${uid}_page) * PER;
+
+          auto &slugs = id(${uid}_page_slugs);
+          auto &names = id(${uid}_page_names);
+          slugs.assign(PER, "");
+          names.assign(PER, "");
+
+          int k = 0;
+          for (int i = 0; i < PER; i++) {
+            labels[i] = " ";                      // NOT "" – that is the map terminator!
+            if (first + i < total) {
+              // split a line at '|' (the last field keeps any further '|')
+              const std::string &ln = lines[first + i];
+              const int nf = plan ? 5 : 4;
+              std::string f[5];
+              size_t p = 0;
+              for (int j = 0; j < nf; j++) {
+                size_t q = (j == nf - 1) ? std::string::npos : ln.find('|', p);
+                f[j] = ln.substr(p, q == std::string::npos ? std::string::npos : q - p);
+                if (q == std::string::npos) break;
+                p = q + 1;
+              }
+              if (plan) {
+                // slug|days|weekday|type|title
+                int days = atoi(f[1].c_str()), wd = atoi(f[2].c_str());
+                std::string day = days == 0 ? "${text_today}" : days == 1 ? "${text_tomorrow}"
+                                : (wd >= 0 && wd < 7 ? WD[wd] : "");
+                const std::string &t = f[3];
+                std::string type = t == "breakfast" ? "${text_breakfast}" : t == "lunch" ? "${text_lunch}"
+                                 : t == "dinner" ? "${text_dinner}" : t == "side" ? "${text_side}" : t;
+                labels[i] = day + "  ·  " + type + "\n" + f[4];
+                slugs[i] = f[0];
+                names[i] = f[4];
+              } else {
+                // slug|name|categories|tags
+                labels[i] = f[1].empty() ? f[0] : f[1];
+                slugs[i] = f[0];
+                names[i] = labels[i];
+              }
+            }
+            btn_map[k++] = labels[i].c_str();
+            if (i % COLS == COLS - 1 && i != PER - 1) btn_map[k++] = "\n";
+          }
+          btn_map[k] = "";
+
+          lv_obj_t *m = id(${uid}_matrix)->obj;
+          lv_buttonmatrix_set_map(m, btn_map);
+          lv_buttonmatrix_clear_button_ctrl_all(m, (lv_buttonmatrix_ctrl_t)(
+              LV_BUTTONMATRIX_CTRL_HIDDEN | LV_BUTTONMATRIX_CTRL_DISABLED));
+          for (int i = 0; i < PER; i++) {
+            if (first + i >= total)    lv_buttonmatrix_set_button_ctrl(m, i, LV_BUTTONMATRIX_CTRL_HIDDEN);
+            else if (slugs[i].empty()) lv_buttonmatrix_set_button_ctrl(m, i, LV_BUTTONMATRIX_CTRL_DISABLED);  // plan note without recipe
+          }
+
+          // page counter, empty hint
+          char buf[24];
+          snprintf(buf, sizeof(buf), "%d / %d", id(${uid}_page) + 1, pages);
+          lv_label_set_text(id(${uid}_page_label), buf);
+          lv_label_set_text(id(${uid}_empty_label), plan ? "${text_no_plan}" : filtered ? "${text_no_match}" : "${text_no_recipes}");
+          lv_obj_set_hidden(id(${uid}_empty_label), total != 0);
+
+          // mode buttons
+          if (plan) {
+            lv_obj_add_state(id(${uid}_plan_btn), LV_STATE_CHECKED);
+            lv_obj_remove_state(id(${uid}_all_btn), LV_STATE_CHECKED);
+          } else {
+            lv_obj_add_state(id(${uid}_all_btn), LV_STATE_CHECKED);
+            lv_obj_remove_state(id(${uid}_plan_btn), LV_STATE_CHECKED);
+          }
+
+  # -------------------------------------------------------------------
+  #  Switch to the recipe view for ${uid}_sel_slug
+  # -------------------------------------------------------------------
+  - id: ${uid}_open_recipe
+    then:
+      - lvgl.widget.hide: ${uid}_keyboard
+      - lvgl.widget.hide: ${uid}_list_view
+      - lvgl.widget.show: ${uid}_recipe_view
+      - if:
+          condition:
+            lambda: 'return id(${uid}_r_slug).state == id(${uid}_sel_slug);'
+          then:
+            # already loaded in HA – show directly
+            - script.execute: ${uid}_render_recipe
+          else:
+            - lvgl.label.update:
+                id: ${uid}_title_label
+                text: !lambda 'return id(${uid}_sel_name);'
+            - lvgl.label.update:
+                id: ${uid}_info_label
+                text: ""
+            - lvgl.label.update:
+                id: ${uid}_ingredients_label
+                text: "${text_loading}"
+            - lvgl.label.update:
+                id: ${uid}_steps_label
+                text: ""
+            - homeassistant.action:
+                action: input_text.set_value
+                data:
+                  entity_id: ${select_entity}
+                  value: !lambda 'return id(${uid}_sel_slug);'
+      - lambda: |-
+          lv_obj_scroll_to_y(id(${uid}_ingredients_scroll), 0, LV_ANIM_OFF);
+          lv_obj_scroll_to_y(id(${uid}_steps_scroll), 0, LV_ANIM_OFF);
+
+  # -------------------------------------------------------------------
+  #  Fill the recipe view – only once HA delivers the selected recipe
+  # -------------------------------------------------------------------
+  - id: ${uid}_render_recipe
+    mode: queued
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return !id(${uid}_sel_slug).empty() &&
+                     id(${uid}_r_slug).state == id(${uid}_sel_slug);
+          then:
+            - lvgl.label.update:
+                id: ${uid}_title_label
+                text: !lambda 'return id(${uid}_r_name).state;'
+            - lvgl.label.update:
+                id: ${uid}_info_label
+                text: !lambda |-
+                  // info = "<servings>|<minutes>", each may be empty
+                  const std::string &s = id(${uid}_r_info).state;
+                  size_t bar = s.find('|');
+                  std::string sv = bar == std::string::npos ? s : s.substr(0, bar);
+                  std::string mn = bar == std::string::npos ? "" : s.substr(bar + 1);
+                  std::string out;
+                  auto put = [&](std::string fmt, const std::string &n) {
+                    if (n.empty()) return;
+                    size_t p = fmt.find("{n}");
+                    if (p != std::string::npos) fmt.replace(p, 3, n);
+                    if (!out.empty()) out += "   ·   ";
+                    out += fmt;
+                  };
+                  put("${text_servings}", sv);
+                  put("${text_minutes}", mn);
+                  return out;
+            - lvgl.label.update:
+                id: ${uid}_ingredients_label
+                text: !lambda 'return id(${uid}_r_ingredients).state;'
+            - lvgl.label.update:
+                id: ${uid}_steps_label
+                text: !lambda 'return id(${uid}_r_steps).state;'
+
+# ---------------------------------------------------------------------
+#  Widget – fills the page by default
+# ---------------------------------------------------------------------
+lvgl:
+  pages:
+    - id: !extend ${page_id}
+      widgets:
+        - obj:
+            id: ${uid}_container
+            width: ${width}
+            height: ${height}
+            align: ${align}
+            bg_color: ${container_color}
+            bg_opa: ${container_opa}
+            radius: 16
+            border_width: 0
+            pad_all: 14
+            scrollable: false
+            widgets:
+              # ============================================================
+              #  List view
+              # ============================================================
+              - obj:
+                  id: ${uid}_list_view
+                  width: 100%
+                  height: 100%
+                  bg_opa: TRANSP
+                  border_width: 0
+                  pad_all: 0
+                  scrollable: false
+                  layout:
+                    type: flex
+                    flex_flow: COLUMN
+                    pad_row: 10
+                  widgets:
+                    # [Meal plan] [All recipes]  ……  <  1 / 5  >   [Home]
+                    - obj:
+                        width: 100%
+                        height: SIZE_CONTENT
+                        bg_opa: TRANSP
+                        border_width: 0
+                        pad_all: 0
+                        scrollable: false
+                        layout:
+                          type: flex
+                          flex_flow: ROW
+                          flex_align_cross: CENTER
+                          pad_column: 10
+                        widgets:
+                          - button:
+                              id: ${uid}_plan_btn
+                              width: SIZE_CONTENT       # theme default for buttons is 100%
+                              hidden: ${ 'false' if show_plan else 'true' }
+                              height: 56
+                              pad_left: 20
+                              pad_right: 20
+                              radius: 12
+                              bg_color: ${panel_color}
+                              shadow_width: 0
+                              text_color: ${title_color}
+                              text_font: ${header_font}
+                              text: "${text_plan}"
+                              pressed:
+                                bg_color: ${pressed_color}
+                              checked:
+                                bg_color: ${accent_color}
+                                text_color: 0x000000
+                              on_click:
+                                - lambda: |-
+                                    id(${uid}_mode) = 1;
+                                    id(${uid}_page) = 0;
+                                - script.execute: ${uid}_render_list
+                          - button:
+                              id: ${uid}_all_btn
+                              width: SIZE_CONTENT       # theme default for buttons is 100%
+                              hidden: ${ 'false' if show_plan else 'true' }
+                              height: 56
+                              pad_left: 20
+                              pad_right: 20
+                              radius: 12
+                              bg_color: ${panel_color}
+                              shadow_width: 0
+                              text_color: ${title_color}
+                              text_font: ${header_font}
+                              text: "${text_all}"
+                              pressed:
+                                bg_color: ${pressed_color}
+                              checked:
+                                bg_color: ${accent_color}
+                                text_color: 0x000000
+                              on_click:
+                                - lambda: |-
+                                    id(${uid}_mode) = 0;
+                                    id(${uid}_page) = 0;
+                                - script.execute: ${uid}_render_list
+
+                          - label:
+                              id: ${uid}_list_title
+                              hidden: ${ 'true' if text_title == '' else 'false' }
+                              text: "${text_title}"
+                              text_font: ${title_font}
+                              text_color: ${title_color}
+                              pad_left: 6
+
+                          # category filter
+                          - dropdown:
+                              id: ${uid}_cat_dd
+                              hidden: ${ 'false' if show_categories else 'true' }
+                              width: ${dropdown_width}
+                              height: 56
+                              options: ["${text_all_categories}"]   # filled by ${uid}_update_categories
+                              radius: 12
+                              border_width: 0
+                              shadow_width: 0
+                              pad_left: 14
+                              pad_right: 14
+                              pad_top: 14
+                              bg_color: ${panel_color}
+                              bg_opa: COVER
+                              text_color: ${title_color}
+                              text_font: ${header_font}
+                              indicator:
+                                text_font: ${nav_font}        # LV_SYMBOL_DOWN
+                              dropdown_list:
+                                bg_color: ${panel_color}
+                                bg_opa: COVER
+                                border_width: 0
+                                radius: 12
+                                text_color: ${text_color}
+                                text_font: ${list_font}
+                                text_line_space: 18
+                                selected:
+                                  bg_color: ${accent_color}
+                                  text_color: 0x000000
+                              on_value:
+                                - lambda: |-
+                                    const int n = lv_dropdown_get_option_count(id(${uid}_cat_dd)->obj);
+                                    if (x <= 0)          id(${uid}_cat) = "";
+                                    else if (x == n - 1) id(${uid}_cat) = "\x01";   // without category
+                                    else                 id(${uid}_cat) = text;
+                                    id(${uid}_page) = 0;
+                                - script.execute: ${uid}_render_list
+
+                          # search – the keyboard opens below the list
+                          - textarea:
+                              id: ${uid}_search
+                              hidden: ${ 'false' if show_search else 'true' }
+                              width: ${search_width}
+                              height: 56
+                              one_line: true
+                              max_length: 40
+                              placeholder_text: "${text_search}"
+                              radius: 12
+                              border_width: 0
+                              pad_left: 14
+                              pad_top: 14
+                              bg_color: ${panel_color}
+                              bg_opa: COVER
+                              text_color: ${title_color}
+                              text_font: ${header_font}
+                              textarea_placeholder:
+                                text_color: ${info_color}
+                              on_click:
+                                - lvgl.widget.show: ${uid}_keyboard
+                              on_value:
+                                - lambda: |-
+                                    id(${uid}_query) = text;
+                                    id(${uid}_page) = 0;
+                                - script.execute: ${uid}_render_list
+                          - button:
+                              id: ${uid}_clear_btn
+                              hidden: ${ 'false' if show_search else 'true' }
+                              width: 56
+                              height: 56
+                              radius: 28
+                              bg_color: ${panel_color}
+                              shadow_width: 0
+                              text_color: ${title_color}
+                              text_font: ${nav_font}
+                              text: ""            # LV_SYMBOL_CLOSE
+                              pressed:
+                                bg_color: ${pressed_color}
+                              on_click:
+                                - lvgl.widget.hide: ${uid}_keyboard
+                                - lvgl.textarea.update:
+                                    id: ${uid}_search
+                                    text: ""
+                                - lambda: |-
+                                    id(${uid}_query) = "";
+                                    id(${uid}_page) = 0;
+                                - script.execute: ${uid}_render_list
+                          - obj:              # spacer
+                              width: 1
+                              flex_grow: 1
+                              height: 1
+                              bg_opa: TRANSP
+                              border_width: 0
+
+                          - button:
+                              id: ${uid}_prev_btn
+                              width: 56
+                              height: 56
+                              radius: 28
+                              bg_color: ${panel_color}
+                              shadow_width: 0
+                              text_color: ${title_color}
+                              text_font: ${nav_font}
+                              text: ""            # LV_SYMBOL_LEFT
+                              pressed:
+                                bg_color: ${pressed_color}
+                              on_click:
+                                - lambda: 'if (id(${uid}_page) > 0) id(${uid}_page)--;'
+                                - script.execute: ${uid}_render_list
+                          - label:
+                              id: ${uid}_page_label
+                              width: 90
+                              text: "1 / 1"
+                              text_font: ${header_font}
+                              text_color: ${info_color}
+                              text_align: CENTER
+                          - button:
+                              id: ${uid}_next_btn
+                              width: 56
+                              height: 56
+                              radius: 28
+                              bg_color: ${panel_color}
+                              shadow_width: 0
+                              text_color: ${title_color}
+                              text_font: ${nav_font}
+                              text: ""            # LV_SYMBOL_RIGHT
+                              pressed:
+                                bg_color: ${pressed_color}
+                              on_click:
+                                - lambda: 'id(${uid}_page)++;'    # clamped in render_list
+                                - script.execute: ${uid}_render_list
+
+                          - button:
+                              id: ${uid}_home_btn
+                              width: SIZE_CONTENT       # theme default for buttons is 100%
+                              height: 56
+                              pad_left: 20
+                              pad_right: 20
+                              radius: 12
+                              bg_color: ${panel_color}
+                              shadow_width: 0
+                              text_color: ${title_color}
+                              text_font: ${nav_font}
+                              text: "  ${text_home}"   # LV_SYMBOL_HOME
+                              pressed:
+                                bg_color: ${pressed_color}
+                              on_click:
+                                - lvgl.page.show: ${home_page}
+
+                    # recipe buttons – the map is replaced by script ${uid}_render_list
+                    - obj:
+                        width: 100%
+                        flex_grow: 1
+                        bg_opa: TRANSP
+                        border_width: 0
+                        pad_all: 0
+                        scrollable: false
+                        widgets:
+                          - buttonmatrix:
+                              id: ${uid}_matrix
+                              width: 100%
+                              height: 100%
+                              bg_opa: TRANSP
+                              border_width: 0
+                              pad_all: 0
+                              pad_row: 8
+                              pad_column: 10
+                              items:
+                                bg_color: ${panel_color}
+                                bg_opa: COVER
+                                text_color: ${text_color}
+                                text_font: ${list_font}
+                                radius: 10
+                                border_width: 0
+                                shadow_width: 0
+                                pressed:
+                                  bg_color: ${pressed_color}
+                                disabled:            # plan entry without a recipe
+                                  bg_opa: 40%
+                                  text_color: ${info_color}
+                              rows:
+                                - buttons: [{text: " "}, {text: " "}]
+                                - buttons: [{text: " "}, {text: " "}]
+                                - buttons: [{text: " "}, {text: " "}]
+                                - buttons: [{text: " "}, {text: " "}]
+                                - buttons: [{text: " "}, {text: " "}]
+                                - buttons: [{text: " "}, {text: " "}]
+                              on_click:
+                                - lambda: |-
+                                    id(${uid}_sel_slug) = "";
+                                    uint32_t b = lv_buttonmatrix_get_selected_button(id(${uid}_matrix)->obj);
+                                    if (b == LV_BUTTONMATRIX_BUTTON_NONE || b >= id(${uid}_page_slugs).size()) return;
+                                    id(${uid}_sel_slug) = id(${uid}_page_slugs)[b];
+                                    id(${uid}_sel_name) = id(${uid}_page_names)[b];
+                                - if:
+                                    condition:
+                                      lambda: 'return !id(${uid}_sel_slug).empty();'
+                                    then:
+                                      - script.execute: ${uid}_open_recipe
+                          - label:
+                              id: ${uid}_empty_label
+                              align: CENTER
+                              text: "${text_loading}"
+                              text_font: ${header_font}
+                              text_color: ${info_color}
+
+                    # on-screen keyboard for the search; while it is shown the
+                    # recipe buttons above shrink (hidden widgets take no space)
+                    - keyboard:
+                        id: ${uid}_keyboard
+                        hidden: true
+                        textarea: ${uid}_search
+                        mode: TEXT_LOWER
+                        width: 100%
+                        height: ${keyboard_height}
+                        radius: 12
+                        border_width: 0
+                        pad_all: 6
+                        bg_color: ${container_color}
+                        bg_opa: COVER
+                        items:
+                          bg_color: ${panel_color}
+                          bg_opa: COVER
+                          text_color: ${title_color}
+                          text_font: ${keyboard_font}
+                          radius: 8
+                          border_width: 0
+                          shadow_width: 0
+                          pressed:
+                            bg_color: ${pressed_color}
+                          checked:              # OK / mode keys
+                            bg_color: ${pressed_color}
+                        on_ready:               # ✓ key
+                          - lvgl.widget.hide: ${uid}_keyboard
+                        on_cancel:              # keyboard key
+                          - lvgl.widget.hide: ${uid}_keyboard
+
+              # ============================================================
+              #  Recipe view
+              # ============================================================
+              - obj:
+                  id: ${uid}_recipe_view
+                  hidden: true
+                  width: 100%
+                  height: 100%
+                  bg_opa: TRANSP
+                  border_width: 0
+                  pad_all: 0
+                  scrollable: false
+                  layout:
+                    type: flex
+                    flex_flow: COLUMN
+                    pad_row: 10
+                  widgets:
+                    # [< List]  Name  ……  4 Portionen · 45 min
+                    - obj:
+                        width: 100%
+                        height: SIZE_CONTENT
+                        bg_opa: TRANSP
+                        border_width: 0
+                        pad_all: 0
+                        scrollable: false
+                        layout:
+                          type: flex
+                          flex_flow: ROW
+                          flex_align_cross: CENTER
+                          pad_column: 16
+                        widgets:
+                          - button:
+                              id: ${uid}_back_btn
+                              width: SIZE_CONTENT       # theme default for buttons is 100%
+                              height: 56
+                              pad_left: 20
+                              pad_right: 20
+                              radius: 12
+                              bg_color: ${panel_color}
+                              shadow_width: 0
+                              text_color: ${title_color}
+                              text_font: ${nav_font}
+                              text: "  ${text_back}"   # LV_SYMBOL_LEFT
+                              pressed:
+                                bg_color: ${pressed_color}
+                              on_click:
+                                - lvgl.widget.hide: ${uid}_recipe_view
+                                - lvgl.widget.show: ${uid}_list_view
+                          - label:
+                              id: ${uid}_title_label
+                              width: 10                 # real width from flex_grow (theme default would be 100%)
+                              flex_grow: 1
+                              long_mode: DOT
+                              text: ""
+                              text_font: ${title_font}
+                              text_color: ${title_color}
+                          - label:
+                              id: ${uid}_info_label
+                              text: ""
+                              text_font: ${info_font}
+                              text_color: ${info_color}
+
+                    # ingredients | steps
+                    - obj:
+                        width: 100%
+                        flex_grow: 1
+                        bg_opa: TRANSP
+                        border_width: 0
+                        pad_all: 0
+                        scrollable: false
+                        layout:
+                          type: flex
+                          flex_flow: ROW
+                          pad_column: 16
+                        widgets:
+                          - obj:
+                              width: 36%
+                              height: 100%
+                              bg_color: ${panel_color}
+                              radius: 12
+                              border_width: 0
+                              pad_all: 12
+                              scrollable: false
+                              layout:
+                                type: flex
+                                flex_flow: COLUMN
+                                pad_row: 8
+                              widgets:
+                                - label:
+                                    text: "${text_ingredients}"
+                                    text_font: ${header_font}
+                                    text_color: ${accent_color}
+                                - obj:
+                                    id: ${uid}_ingredients_scroll
+                                    width: 100%
+                                    flex_grow: 1
+                                    bg_opa: TRANSP
+                                    border_width: 0
+                                    pad_all: 0
+                                    scroll_dir: VER
+                                    widgets:
+                                      - label:
+                                          id: ${uid}_ingredients_label
+                                          width: 100%
+                                          long_mode: WRAP
+                                          text: ""
+                                          text_font: ${text_font}
+                                          text_color: ${text_color}
+                                          text_line_space: 6
+                          - obj:
+                              flex_grow: 1
+                              height: 100%
+                              bg_color: ${panel_color}
+                              radius: 12
+                              border_width: 0
+                              pad_all: 12
+                              scrollable: false
+                              layout:
+                                type: flex
+                                flex_flow: COLUMN
+                                pad_row: 8
+                              widgets:
+                                - label:
+                                    text: "${text_steps}"
+                                    text_font: ${header_font}
+                                    text_color: ${accent_color}
+                                - obj:
+                                    id: ${uid}_steps_scroll
+                                    width: 100%
+                                    flex_grow: 1
+                                    bg_opa: TRANSP
+                                    border_width: 0
+                                    pad_all: 0
+                                    scroll_dir: VER
+                                    widgets:
+                                      - label:
+                                          id: ${uid}_steps_label
+                                          width: 100%
+                                          long_mode: WRAP
+                                          text: ""
+                                          text_font: ${text_font}
+                                          text_color: ${text_color}
+                                          text_line_space: 6

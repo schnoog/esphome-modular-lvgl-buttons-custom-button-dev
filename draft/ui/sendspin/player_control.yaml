@@ -1,0 +1,301 @@
+# =====================================================================
+#  Sendspin Player Control Tile
+#  Turns the device's own Sendspin player on/off and sets the volume of the
+#  local media player – the counterpart to the now-playing tiles
+#  (now_playing.yaml / now_playing_bg.yaml), which only show what plays.
+#
+#    ┌──────────────────────────────┐
+#    │ (⏻)  Küche            45 %   │   power button · name · status · volume
+#    │      Spielt                  │
+#    │  −  ━━━━━━━━━●──────────  +  │   volume − / slider / volume +
+#    └──────────────────────────────┘
+#
+#  usage:
+#    switch:                         # in the device yaml
+#      - platform: sendspin
+#        type: enabled
+#        id: sendspin_enabled
+#        name: "Sendspin Player"
+#
+#    packages:
+#      player_ctrl: !include
+#        file: draft/ui/sendspin/player_control.yaml
+#        vars:
+#          uid: player_ctrl
+#          page_id: main_page
+#          row: 2
+#          column: 4
+#          column_span: 2
+#          enabled_switch: sendspin_enabled
+#          media_player: my_media_player
+#
+#  required vars:
+#    uid                  Unique prefix for all IDs of this tile
+#    row, column          Grid position on the page
+#    enabled_switch       id of the `sendspin` switch with `type: enabled`
+#    media_player         id of the media player that plays the Sendspin source
+#                         (e.g. a `speaker_source` player with sendspin_media_source)
+#
+#  optional vars:         (default)
+#    page_id              main_page
+#    row_span             1
+#    column_span          1
+#    text                 "Player"       Name shown next to the power button
+#    text_on_playing      "Spielt"       Status texts
+#    text_on_paused       "Pause"
+#    text_on_idle         "Bereit"
+#    text_off             "Aus"
+#    stop_on_off          true           Also stop the media player when switched off
+#    name_font            nunito_24
+#    status_font          nunito_20
+#    volume_font          nunito_36
+#    icon_font            $icon_font     needs $mdi_power, $mdi_volume_minus, $mdi_volume_plus
+#    accent_color         0xFFB300       power button (on), slider, volume value
+#    off_color            0x3A3F4E       power button (off)
+#    bg_color             $button_off_color
+#    bg_grad_dir          NONE           NONE | VER | HOR
+#    bg_grad_color        bg_color
+#
+#  notes:
+#    - The volume is the local media player's volume (0–100 %). The media
+#      player's own volume_min / volume_max still map it to the speaker range.
+#    - The slider sets the volume when you let go (no flood of calls while
+#      dragging); the % value follows your finger live.
+#    - State changes from outside (Music Assistant, HA, the switch entity) are
+#      picked up via on_state of the switch and the media player.
+#
+#  exposed IDs:
+#    ${uid}_tile, ${uid}_power_btn, ${uid}_power_icon, ${uid}_name,
+#    ${uid}_status, ${uid}_volume, ${uid}_slider, ${uid}_vol_down,
+#    ${uid}_vol_up, ${uid}_sync (script)
+# =====================================================================
+
+esphome:
+  on_boot:
+    - priority: -200
+      then:
+        - script.execute: ${uid}_sync
+
+switch:
+  - id: !extend ${enabled_switch}
+    on_state:
+      - script.execute: ${uid}_sync
+
+media_player:
+  - id: !extend ${media_player}
+    on_state:
+      - script.execute: ${uid}_sync
+
+script:
+  # Tile ← switch + media player
+  - id: ${uid}_sync
+    mode: queued
+    max_runs: 2
+    then:
+      - if:
+          condition:
+            switch.is_on: ${enabled_switch}
+          then:
+            - lvgl.widget.update:
+                id: ${uid}_power_btn
+                bg_color: ${accent_color | default("0xFFB300")}
+            - lvgl.widget.update:
+                id: ${uid}_power_icon
+                text_color: 0x1A1A1A
+            - lvgl.widget.enable: [ "${uid}_slider", "${uid}_vol_down", "${uid}_vol_up" ]
+            - lvgl.widget.update:
+                id: ${uid}_controls
+                opa: COVER
+            - lvgl.label.update:
+                id: ${uid}_status
+                text: !lambda |-
+                  switch (id(${media_player})->state) {
+                    case media_player::MEDIA_PLAYER_STATE_PLAYING:
+                    case media_player::MEDIA_PLAYER_STATE_ANNOUNCING:
+                      return std::string("${text_on_playing | default('Spielt')}");
+                    case media_player::MEDIA_PLAYER_STATE_PAUSED:
+                      return std::string("${text_on_paused | default('Pause')}");
+                    default:
+                      return std::string("${text_on_idle | default('Bereit')}");
+                  }
+          else:
+            - lvgl.widget.update:
+                id: ${uid}_power_btn
+                bg_color: ${off_color | default("0x3A3F4E")}
+            - lvgl.widget.update:
+                id: ${uid}_power_icon
+                text_color: 0x9AA0AE
+            - lvgl.widget.disable: [ "${uid}_slider", "${uid}_vol_down", "${uid}_vol_up" ]
+            - lvgl.widget.update:
+                id: ${uid}_controls
+                opa: 40%
+            - lvgl.label.update:
+                id: ${uid}_status
+                text: "${text_off | default('Aus')}"
+      # Volume: slider + % (also while off, so you see what you will get)
+      - lvgl.slider.update:
+          id: ${uid}_slider
+          value: !lambda 'return roundf(id(${media_player})->volume * 100.0f);'
+      - lvgl.label.update:
+          id: ${uid}_volume
+          text: !lambda |-
+            char buf[8];
+            snprintf(buf, sizeof(buf), "%d %%", (int) roundf(id(${media_player})->volume * 100.0f));
+            return std::string(buf);
+
+
+lvgl:
+  pages:
+  - id: !extend ${page_id | default("main_page")}
+    widgets:
+    - container:
+        id: ${uid}_tile
+        grid_cell_row_pos: ${row}
+        grid_cell_column_pos: ${column}
+        grid_cell_row_span: ${row_span | default(1)}
+        grid_cell_column_span: ${column_span | default(1)}
+        grid_cell_x_align: stretch
+        grid_cell_y_align: stretch
+        widgets:
+        - button:
+            id: ${uid}_bg
+            width: 100%
+            height: 100%
+            clickable: false
+            bg_opa: COVER
+            bg_color: ${bg_color | default(button_off_color)}
+            bg_grad_color: ${bg_grad_color | default(bg_color | default(button_off_color))}
+            bg_grad_dir: ${bg_grad_dir | default("NONE")}
+            pad_all: 10
+            scrollable: false
+            widgets:
+            # ── Power ──
+            - button:
+                id: ${uid}_power_btn
+                align: top_left
+                width: 56
+                height: 56
+                radius: 28
+                pad_all: 0
+                bg_color: ${off_color | default("0x3A3F4E")}
+                shadow_width: 0
+                widgets:
+                  - label:
+                      id: ${uid}_power_icon
+                      align: center
+                      text_font: ${icon_font | default(icon_font)}
+                      text: $mdi_power
+                      text_color: 0x9AA0AE
+                on_click:
+                  - if:
+                      condition:
+                        switch.is_on: ${enabled_switch}
+                      then:
+                        - switch.turn_off: ${enabled_switch}
+                        - if:
+                            condition:
+                              lambda: 'return ${stop_on_off | default("true")};'
+                            then:
+                              - media_player.stop: ${media_player}
+                      else:
+                        - switch.turn_on: ${enabled_switch}
+            # ── Name + status ──
+            - label:
+                id: ${uid}_name
+                align: top_left
+                x: 68
+                y: 0
+                text_font: ${name_font | default("nunito_24")}
+                text_color: 0xFFFFFF
+                text: "${text | default('Player')}"
+            - label:
+                id: ${uid}_status
+                align: top_left
+                x: 68
+                y: 30
+                text_font: ${status_font | default("nunito_20")}
+                text_color: 0xB8BCC8
+                text: "${text_off | default('Aus')}"
+            # ── Volume ──
+            - label:
+                id: ${uid}_volume
+                align: top_right
+                y: 4
+                text_font: ${volume_font | default("nunito_36")}
+                text_color: ${accent_color | default("0xFFB300")}
+                text: "-- %"
+            - obj:
+                id: ${uid}_controls
+                align: bottom_mid
+                width: 100%
+                height: 64
+                bg_opa: TRANSP
+                border_width: 0
+                pad_all: 0
+                scrollable: false
+                clickable: false
+                opa: 40%
+                widgets:
+                  - button:
+                      id: ${uid}_vol_down
+                      align: left_mid
+                      width: 44
+                      height: 44
+                      radius: 22
+                      pad_all: 0
+                      bg_opa: TRANSP
+                      shadow_width: 0
+                      widgets:
+                        - label:
+                            align: center
+                            text_font: ${icon_font | default(icon_font)}
+                            text: $mdi_volume_minus
+                            text_color: 0xFFFFFF
+                      on_click:
+                        - media_player.volume_down: ${media_player}
+                  - slider:
+                      id: ${uid}_slider
+                      align: center
+                      width: 128
+                      height: 10
+                      min_value: 0
+                      max_value: 100
+                      value: 50
+                      bg_color: 0x000000
+                      bg_opa: 45%
+                      radius: 5
+                      indicator:
+                        bg_color: ${accent_color | default("0xFFB300")}
+                        radius: 5
+                      knob:
+                        bg_color: 0xFFFFFF
+                        pad_all: 6
+                      on_value:
+                        # live: only the % label follows the finger
+                        - lvgl.label.update:
+                            id: ${uid}_volume
+                            text: !lambda |-
+                              char buf[8];
+                              snprintf(buf, sizeof(buf), "%d %%", (int) x);
+                              return std::string(buf);
+                      on_release:
+                        - media_player.volume_set:
+                            id: ${media_player}
+                            volume: !lambda 'return x / 100.0f;'
+                  - button:
+                      id: ${uid}_vol_up
+                      align: right_mid
+                      width: 44
+                      height: 44
+                      radius: 22
+                      pad_all: 0
+                      bg_opa: TRANSP
+                      shadow_width: 0
+                      widgets:
+                        - label:
+                            align: center
+                            text_font: ${icon_font | default(icon_font)}
+                            text: $mdi_volume_plus
+                            text_color: 0xFFFFFF
+                      on_click:
+                        - media_player.volume_up: ${media_player}
