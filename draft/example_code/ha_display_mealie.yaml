@@ -140,11 +140,13 @@ template:
             {% set rc = res.recipe if res is defined and res is mapping and res.recipe is mapping else {} %}
 
             {# characters the display font (GF_Latin_Core) does not have:
-               fractions → "1/3", everything outside Latin + common punctuation is dropped #}
+               fractions → "1/3", everything outside Latin + common punctuation is dropped,
+               also the soft hyphen U+00AD. ½ ¼ ¾ ¹ ² ³ stay – the display adds them to its
+               text font (see kitchenwall.yaml, font: !extend nunito_20) #}
             {% macro clean(s) -%}
               {{ (s | default('', true) | string).replace('\r', '').replace('⅓', '1/3').replace('⅔', '2/3')
                  .replace('⅛', '1/8').replace('⅕', '1/5').replace('\t', ' ')
-                 | regex_replace('[^\\n\\x20-\\x7E\\xA0-\\u024F\\u2013-\\u2026\\u20AC]', '')
+                 | regex_replace('[^\\n\\x20-\\x7E\\xA0-\\xAC\\xAE-\\u024F\\u2013-\\u2026\\u20AC]', '')
                  | regex_replace(' {2,}', ' ') | trim }}
             {%- endmacro %}
 

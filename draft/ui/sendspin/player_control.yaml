@@ -5,8 +5,8 @@
 #  (now_playing.yaml / now_playing_bg.yaml), which only show what plays.
 #
 #    ┌──────────────────────────────┐
-#    │ (⏻)  Küche            45 %   │   power button · name · status · volume
-#    │      Spielt                  │
+#    │ (⏻)  Küche · MySync ›››      │   power button · name (scrolls if long)
+#    │      Spielt           45 %   │   status · volume
 #    │  −  ━━━━━━━━━●──────────  +  │   volume − / slider / volume +
 #    └──────────────────────────────┘
 #
@@ -48,7 +48,8 @@
 #    stop_on_off          true           Also stop the media player when switched off
 #    name_font            nunito_24
 #    status_font          nunito_20
-#    volume_font          nunito_36
+#    volume_font          nunito_24
+#    name_width           160            Name width in px (tile width − 88); longer names scroll
 #    icon_font            $icon_font     needs $mdi_power, $mdi_volume_minus, $mdi_volume_plus
 #    accent_color         0xFFB300       power button (on), slider, volume value
 #    off_color            0x3A3F4E       power button (off)
@@ -205,6 +206,10 @@ lvgl:
                 align: top_left
                 x: 68
                 y: 0
+                # lange Namen (z.B. "Küche · <Sendspin-Gruppe>") laufen durch statt
+                # über die Prozentangabe zu schreiben
+                width: ${name_width | default(160)}
+                long_mode: SCROLL_CIRCULAR
                 text_font: ${name_font | default("nunito_24")}
                 text_color: 0xFFFFFF
                 text: "${text | default('Player')}"
@@ -220,8 +225,8 @@ lvgl:
             - label:
                 id: ${uid}_volume
                 align: top_right
-                y: 4
-                text_font: ${volume_font | default("nunito_36")}
+                y: 28
+                text_font: ${volume_font | default("nunito_24")}
                 text_color: ${accent_color | default("0xFFB300")}
                 text: "-- %"
             - obj:

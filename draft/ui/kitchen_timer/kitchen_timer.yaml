@@ -1,14 +1,15 @@
 # =====================================================================
 #  Kitchen Timer Tile (Küchenwecker)
 #  A countdown that runs on the device itself – no Home Assistant needed.
-#  Made for wet/floury fingers: big buttons, adding time starts it right away.
+#  Made for wet/floury fingers: big buttons. Set the time with +, start with ▶
+#  (or let + start it right away with auto_start: true).
 #
 #    ┌──────────────────────────┐
 #    │ ⏲  Küchenwecker          │
 #    │                          │
-#    │         07:30            │   big countdown (mm:ss, up to 99:59)
+#    │         07:30            │   big countdown (mm:ss, from 1 h h:mm:ss, max 9:59:59)
 #    │                          │
-#    │  [+1]   [+5]   [+10]     │   add minutes (and start)
+#    │  [+1]   [+5]   [+10]     │   add minutes
 #    │  [ ▶ / ⏸ ]   [ ⟲ ]       │   pause/continue · reset
 #    └──────────────────────────┘
 #
@@ -38,12 +39,19 @@
 #    text                 "Küchenwecker"
 #    text_done            "Fertig!"
 #    step1, step2, step3  1, 5, 10       Minutes added by the three buttons
+#    auto_start           false          true: + buttons also start the countdown
 #    rtttl_id             my_rtttl       rtttl component that plays the alarm
 #    alarm_song           (beeps)        RTTTL string
 #    alarm_repeats        6              How often the song is repeated
+#    duck_source          media_mixing_input  Mixer source speaker that is muted
+#                                        while the alarm sounds (music keeps running,
+#                                        just silent – a Sendspin group plays on elsewhere)
+#    duck_db              60             Reduction in dB (60 ≈ muted)
 #    entity_name          "Küchenwecker" Name of the "expired" binary_sensor in HA
 #    header_font          nunito_24
 #    time_font            nunito_72
+#    time_font_long       nunito_48      used from 1 h on (h:mm:ss is wider)
+#    step3_long           60             Minutes added by a long press on the third button
 #    button_font          nunito_24
 #    icon_font            $icon_font     needs $mdi_timer_outline, $mdi_play,
 #                                        $mdi_pause, $mdi_restart
@@ -56,7 +64,10 @@
 #  notes:
 #    - Exposes a binary_sensor "<entity_name> abgelaufen" → HA can e.g. send a
 #      push notification or make an announcement elsewhere in the house.
-#    - The alarm uses the same rtttl/speaker as the SIP ringtones.
+#    - The alarm uses the same rtttl as the SIP ringtones. Route that rtttl through
+#      the mixer's announcement input (e.g. announcement_resampling_speaker), not the
+#      I2S speaker directly – otherwise it stutters while music plays.
+#    - Needs a `mixer` speaker; `duck_source` is one of its source speakers.
 #
 #  exposed IDs:
 #    ${uid}_tile, ${uid}_bg, ${uid}_time, ${uid}_play_icon,
@@ -110,9 +121,18 @@ script:
           text: !lambda |-
             if (id(${uid}_ringing)) return std::string("${text_done | default('Fertig!')}");
             int s = id(${uid}_remaining);
-            char buf[8];
-            snprintf(buf, sizeof(buf), "%02d:%02d", s / 60, s % 60);
+            char buf[12];
+            if (s >= 3600)   // ab 1 Stunde: h:mm:ss
+              snprintf(buf, sizeof(buf), "%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60);
+            else
+              snprintf(buf, sizeof(buf), "%02d:%02d", s / 60, s % 60);
             return std::string(buf);
+      # h:mm:ss passt in der großen Schrift nicht in die Kachel → kleinere Schrift
+      - lambda: |-
+          bool long_fmt = !id(${uid}_ringing) && id(${uid}_remaining) >= 3600;
+          lv_obj_set_style_text_font(id(${uid}_time),
+              long_fmt ? id(${time_font_long | default("nunito_48")})->get_lv_font()
+                       : id(${time_font | default("nunito_72")})->get_lv_font(), 0);
       - lvgl.label.update:
           id: ${uid}_time
           text_color: !lambda |-
@@ -123,15 +143,15 @@ script:
           id: ${uid}_play_icon
           text: !lambda 'return std::string(id(${uid}_running) ? "$mdi_pause" : "$mdi_play");'
 
-  # ── Add minutes (and start) ──
+  # ── Add minutes (starts only with auto_start: true) ──
   - id: ${uid}_add
     parameters:
       minutes: int
     then:
       - script.execute: ${uid}_ack
       - lambda: |-
-          id(${uid}_remaining) = std::min(id(${uid}_remaining) + minutes * 60, 99 * 60 + 59);
-          id(${uid}_running) = true;
+          id(${uid}_remaining) = std::min(id(${uid}_remaining) + minutes * 60, 9 * 3600 + 59 * 60 + 59);
+          if (${auto_start | default("false")}) id(${uid}_running) = true;
       - script.execute: ${uid}_show
 
   # ── Pause / continue ──
@@ -170,6 +190,12 @@ script:
           bg_color: ${alarm_color | default("0xB3261E")}
           bg_grad_color: ${alarm_color | default("0xB3261E")}
       - script.execute: ${uid}_show
+      # Musik auf dem Display stummschalten (nicht pausieren: das würde die ganze
+      # Sendspin-Gruppe anhalten)
+      - mixer_speaker.apply_ducking:
+          id: ${duck_source | default("media_mixing_input")}
+          decibel_reduction: ${duck_db | default(60)}
+          duration: 0.3s
       - repeat:
           count: ${alarm_repeats | default(6)}
           then:
@@ -183,7 +209,15 @@ script:
                       id: ${rtttl_id | default("my_rtttl")}
                 timeout: 10s
             - delay: 1s
+      - script.execute: ${uid}_unduck
       # stays red + "Fertig!" until someone taps it
+
+  - id: ${uid}_unduck
+    then:
+      - mixer_speaker.apply_ducking:
+          id: ${duck_source | default("media_mixing_input")}
+          decibel_reduction: 0
+          duration: 1s
 
   # ── Acknowledge (stop ringing, back to normal look) ──
   - id: ${uid}_ack
@@ -195,6 +229,7 @@ script:
             - script.stop: ${uid}_alarm
             - rtttl.stop:
                 id: ${rtttl_id | default("my_rtttl")}
+            - script.execute: ${uid}_unduck
             - lambda: 'id(${uid}_ringing) = false;'
             - binary_sensor.template.publish:
                 id: ${uid}_expired
@@ -310,6 +345,10 @@ lvgl:
                   - script.execute:
                       id: ${uid}_add
                       minutes: ${step3 | default(10)}
+                on_long_press:            # lange drücken: +1 Stunde
+                  - script.execute:
+                      id: ${uid}_add
+                      minutes: ${step3_long | default(60)}
             # ── Pause/continue · reset ──
             - button:
                 align: bottom_left

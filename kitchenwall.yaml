@@ -86,6 +86,12 @@ esphome:
     - priority: -100
       then:
         - lambda: 'id(cam_eingang_widgets).push_back(id(doorbell_cam_image));'
+        # Sendspin: Gruppenname vom Server mitlesen (kommt nur als Callback, kein fertiger Sensor)
+        - lambda: |-
+            id(sendspin_hub)->add_group_update_callback([](const sendspin::GroupUpdateObject &g) {
+              if (g.group_name.has_value() && id(sendspin_group_name).state != *g.group_name)
+                id(sendspin_group_name).publish_state(*g.group_name);
+            });
 
 
 # esp_hosted (WLAN-Koprozessor über SDIO): Transportpuffer bevorzugt in den PSRAM.
@@ -143,7 +149,33 @@ logger:
 
 
 
+# Fester Name für den Sendspin-Hub. Die Now-Playing-Kacheln legen je einen
+# "sendspin:"-Block an; die Hauptdatei wird zuletzt gemischt → diese id gewinnt.
+sendspin:
+  id: sendspin_hub
+
+text_sensor:
+  # Aktuelle Sendspin-Gruppe des Küchen-Players (vom Server gemeldet)
+  - platform: template
+    id: sendspin_group_name
+    name: "Sendspin Gruppe"
+    icon: "mdi:speaker-multiple"
+    on_value:
+      - lvgl.label.update:
+          id: player_ctrl_name
+          text: !lambda |-
+            return x.empty() ? std::string("Küche") : std::string("Küche · ") + x;
+
 button:
+  # Einmal "switch" an den Sendspin-Server: Player in die nächste Gruppe schieben
+  # (bei Music Assistant: zwischen "allein" und der gerade spielenden Gruppe).
+  # Die feste Gruppenzugehörigkeit (MySync) wird in Music Assistant eingestellt –
+  # Sendspin-Gruppen heißen dort nach dem Leader-Player, nicht nach der Sync-Gruppe.
+  - platform: template
+    name: "Sendspin: Gruppe wechseln"
+    icon: "mdi:speaker-multiple"
+    on_press:
+      - sendspin.switch: sendspin_hub
   - platform: template
     name: "Display vorherige Seite"
     icon: "mdi:arrow-left"
@@ -176,8 +208,12 @@ speaker:
     buffer_duration: 1s
     timeout: 3s
 
+# rtttl (Küchenwecker + SIP-Klingeltöne) über den Ansage-Zweig des Mixers statt direkt
+# auf my_speaker: läuft gleichzeitig Musik (Sendspin/Media-Player), mischt der Mixer
+# beides sauber zusammen. Direkt auf my_speaker kämpften Mixer und rtttl um den
+# I2S-Speaker → Ton kam nur zerstückelt. Lautstärke folgt damit dem Media-Player.
 rtttl:
-  speaker: my_speaker
+  speaker: announcement_resampling_speaker
   id: my_rtttl
   gain: 0.6
 
@@ -212,6 +248,12 @@ sip_client:
   on_registered:
     - logger.log: "SIP registriert"
   on_incoming_call:
+    # Musik (Sendspin/Media-Player) für Klingeln + Gespräch lokal stummschalten (Ducking
+    # nur auf diesem Gerät – die MySync-Gruppe läuft woanders weiter). Zurück in on_call_ended.
+    - mixer_speaker.apply_ducking:
+        id: media_mixing_input
+        decibel_reduction: 60
+        duration: 0.3s
     # Türsprechstelle (${sip_doorbell_number}) → eigener Klingelton + "Türklingel" statt Nummer.
     # caller kann je nach FRITZ!Box "**623" oder "sip:**623@…" sein → enthält-Vergleich.
     - if:
@@ -258,6 +300,10 @@ sip_client:
         payload: "0"    
   on_call_ended:
     - rtttl.stop
+    - mixer_speaker.apply_ducking:
+        id: media_mixing_input
+        decibel_reduction: 0
+        duration: 1s
     - lvgl.widget.hide: incoming_call_popup
     - mqtt.publish:
         topic: "fritzbox/phonecall"
@@ -546,6 +592,11 @@ lvgl:
 
 # If you want to use other icons add them to the list here
 font:
+  # Rezept-Text (Mealie, text_font nunito_20): GF_Latin_Core enthält keine Brüche/Hochzahlen –
+  # "½ TL" erschien als Rechteck. Nunito hat die Zeichen, also hier zusätzlich einbauen.
+  # (⅓ ⅔ ⅛ ⅕ hat Nunito nicht – die ersetzt das HA-Package schon durch "1/3" usw.)
+  - id: !extend nunito_20
+    glyphs: "½¼¾¹²³±µ"
   - file: "esphome-modular-lvgl-buttons/assets/fonts/Nunito-SemiBold.ttf"
     id: nunito_28
     size: 28
@@ -660,6 +711,29 @@ sensor:
     accuracy_decimals: 1
     icon: mdi:thermometer
     entity_category: diagnostic
+
+  # Raumklima-/Lichtsensoren am I2C-Bus (bus_a, GPIO45/46 – gleicher Bus wie Touch)
+  # BMP280: Adresse 0x76 (SDO an GND; 0x77 bei SDO an VCC). Sitzt im/am Gehäuse →
+  # Temperatur ggf. per offset-Filter gegen Eigenerwärmung korrigieren.
+  - platform: bmp280_i2c
+    i2c_id: bus_a
+    address: 0x76
+    update_interval: 60s
+    temperature:
+      id: kw_bmp_temperature
+      name: "Kueche_Raumtemperatur"
+      oversampling: 16x
+    pressure:
+      id: kw_bmp_pressure
+      name: "Kueche_Luftdruck"
+  # VEML7700: feste Adresse 0x10, auto_mode wählt Gain/Integrationszeit selbst
+  - platform: veml7700
+    i2c_id: bus_a
+    address: 0x10
+    update_interval: 10s
+    ambient_light:
+      id: kw_ambient_light
+      name: "Kueche_Helligkeit"
 
 # Verstärker automatisch: an, sobald my_speaker startet/läuft (rtttl, Media-Player,
 # Ansagen, SIP-Gespräch), aus, wenn er wieder gestoppt ist. Der I2S-Speaker stoppt

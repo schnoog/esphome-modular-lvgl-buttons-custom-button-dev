@@ -191,7 +191,7 @@ packages:
 
 
   # Küchenwecker: zählt auf dem Display selbst herunter (kein HA nötig),
-  # +1/+5/+10 startet sofort; abgelaufen → Kachel rot, Display wach, Melodie.
+  # +1/+5/+10 stellt die Zeit, ▶ startet; abgelaufen → Kachel rot, Display wach, Melodie.
   kitchen_timer: !include
     file: ../../draft/ui/kitchen_timer/kitchen_timer.yaml
     vars:
